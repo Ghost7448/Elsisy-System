@@ -101,7 +101,7 @@ ephemeral: true
 
 const embed = new EmbedBuilder()
 
-.setColor("#2b2d31")
+.setColor("#8B0000")
 
 .setTitle("🔔 Notification Roles")
 
@@ -367,13 +367,13 @@ client.on("voiceStateUpdate", async (oldState, newState) => {
     setTimeout(() => voiceRestoreInProgress.delete(member.id), 5000);
 
     const warningEmbed = new EmbedBuilder()
-        .setColor("#ff0000")
+        .setColor("#8B0000")
         .setTitle("⚠️ تحذير: ممنوع سحب الأعضاء")
         .setDescription("محاولة سحب عضو من روم <#" + VOICE_CHANNEL_ID + "> غير مسموح بها. من فضلك لا تكرر هذا التصرف.")
         .setTimestamp();
 
     const memberNoticeEmbed = new EmbedBuilder()
-        .setColor("#ff0000")
+        .setColor("#8B0000")
         .setTitle("🔔 تنبيه بخصوص روم الفويس")
         .setDescription("تمت محاولة سحبك من روم <#" + VOICE_CHANNEL_ID + ">.")
         .addFields(
@@ -406,7 +406,7 @@ client.on("guildMemberAdd", async (member) => {
     if (!channel) return;
 
     const embed = new EmbedBuilder()
-    .setColor("#573400")
+    .setColor("#8B0000")
     .setTitle("🎉 أهلاً بك في Elsisy Communtity")
 
     .setDescription(`💙 أهلاً وسهلاً بك يا ${member}`)
@@ -529,9 +529,7 @@ client.once('clientReady', async () => {
             // لون الـ Embed
             // =====================================
 
-            const embedColor = SERVER_ONLINE
-                ? '#573400'
-                : '#ff0000';
+            const embedColor = '#8B0000';
 
 
             // =====================================
