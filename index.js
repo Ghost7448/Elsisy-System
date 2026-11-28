@@ -55,7 +55,7 @@ const YOUTUBE_ROLE_ID = "1529144171087265997";
 const SERVER_ONLINE = true;
 
 const LOGO =
-'https://i.postimg.cc/52bVX0q7/file-00000000fe6481f48e9f144015c26941.png';
+'https://discord.com/channels/@me/1469082883498184899/1576292333710999564';
 
 const commands = [
 new SlashCommandBuilder()
@@ -438,11 +438,11 @@ client.on("guildMemberAdd", async (member) => {
 
     .setThumbnail(member.user.displayAvatarURL({ dynamic: true }))
 
-    .setImage("https://i.postimg.cc/XNdm9Wvw/file-00000000fac881f4bf8abe24be69b5d2.png")
+    .setImage("https://discord.com/channels/@me/1469082883498184899/1576291443536826520")
 
     .setFooter({
         text: "نتمني لك وقتا رائعا معنا | Elsisy Community",
-        iconURL: "https://i.postimg.cc/52bVX0q7/file-00000000fe6481f48e9f144015c26941.png"
+        iconURL: "https://discord.com/channels/@me/1469082883498184899/1576292333710999564"
     })
 
     .setTimestamp();
@@ -573,7 +573,7 @@ client.once('clientReady', async () => {
 
             )
 
-            .setImage('https://i.postimg.cc/XNdm9Wvw/file-00000000fac881f4bf8abe24be69b5d2.png')
+            .setImage('https://discord.com/channels/@me/1469082883498184899/1576291443536826520')
 
             .setFooter({
                 text: 'Updated every minute'
