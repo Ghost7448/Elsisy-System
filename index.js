@@ -126,6 +126,16 @@ function parseTimeoutDuration(input) {
     return milliseconds;
 }
 
+function moderationSuccessEmbed(title, description, fields = []) {
+    return new EmbedBuilder()
+        .setColor("#8B0000")
+        .setTitle(title)
+        .setDescription(description)
+        .addFields(fields)
+        .setFooter({ text: "Elsisy Community • Moderation System" })
+        .setTimestamp();
+}
+
 async function handleModerationCommand(interaction) {
     const command = interaction.commandName;
     const reason = interaction.options.getString("reason")?.trim() || "No reason provided";
@@ -146,7 +156,11 @@ async function handleModerationCommand(interaction) {
             if (targetUser.id === interaction.user.id) return interaction.editReply("❌ مينفعش تحظر نفسك.");
             if (target && (target.id === interaction.guild.ownerId || (!target.bannable) || (target.roles.highest.position >= actor.roles.highest.position && actor.id !== interaction.guild.ownerId))) return interaction.editReply("❌ لا يمكن حظر العضو بسبب ترتيب الرتب أو صلاحيات البوت.");
             await interaction.guild.members.ban(targetUser.id, { reason: reason.slice(0, 500) });
-            return interaction.editReply("✅ تم حظر **" + targetUser.tag + "**" + (reason !== "No reason provided" ? "\n**السبب:** " + reason : ""));
+            return interaction.editReply({ embeds: [moderationSuccessEmbed("🔨 تم تنفيذ الحظر بنجاح", "تم حظر العضو بنجاح من السيرفر.", [
+                { name: "العضو", value: "**" + targetUser.tag + "**", inline: true },
+                { name: "بواسطة", value: "<@" + interaction.user.id + ">", inline: true },
+                ...(reason !== "No reason provided" ? [{ name: "السبب", value: reason, inline: false }] : [])
+            ])] });
         }
         if (!target) return interaction.editReply("❌ العضو مش موجود في السيرفر.");
         if (target.id === interaction.user.id && (command === "kick" || command === "timeout")) return interaction.editReply("❌ مينفعش تعمل الأمر ده على نفسك.");
@@ -158,7 +172,11 @@ async function handleModerationCommand(interaction) {
         if (command === "kick") {
             if (!target.kickable) return interaction.editReply("❌ البوت مش قادر يطرد العضو ده.");
             await target.kick(reason.slice(0, 500));
-            return interaction.editReply("✅ تم طرد **" + targetUser.tag + "**" + (reason !== "No reason provided" ? "\n**السبب:** " + reason : ""));
+            return interaction.editReply({ embeds: [moderationSuccessEmbed("👢 تم تنفيذ الطرد بنجاح", "تم طرد العضو بنجاح من السيرفر.", [
+                { name: "العضو", value: "**" + targetUser.tag + "**", inline: true },
+                { name: "بواسطة", value: "<@" + interaction.user.id + ">", inline: true },
+                ...(reason !== "No reason provided" ? [{ name: "السبب", value: reason, inline: false }] : [])
+            ])] });
         }
         if (command === "timeout") {
             const durationText = interaction.options.getString("duration");
@@ -166,7 +184,12 @@ async function handleModerationCommand(interaction) {
             if (!duration) return interaction.editReply("❌ المدة غير صحيحة. استخدم `10m` أو `2h` أو `1d`، والحد الأقصى 28 يوم.");
             if (!target.moderatable) return interaction.editReply("❌ البوت مش قادر يعمل Timeout للعضو ده.");
             await target.timeout(duration, reason.slice(0, 500));
-            return interaction.editReply("✅ تم عمل Timeout لـ **" + targetUser.tag + "** لمدة **" + durationText + "**" + (reason !== "No reason provided" ? "\n**السبب:** " + reason : ""));
+            return interaction.editReply({ embeds: [moderationSuccessEmbed("⏳ تم تنفيذ الـ Timeout بنجاح", "تم تقييد العضو من التفاعل مؤقتًا.", [
+                { name: "العضو", value: "**" + targetUser.tag + "**", inline: true },
+                { name: "المدة", value: "**" + durationText + "**", inline: true },
+                { name: "بواسطة", value: "<@" + interaction.user.id + ">", inline: true },
+                ...(reason !== "No reason provided" ? [{ name: "السبب", value: reason, inline: false }] : [])
+            ])] });
         }
         if (command === "role") {
             const action = interaction.options.getSubcommand();
@@ -177,11 +200,19 @@ async function handleModerationCommand(interaction) {
             if (action === "give") {
                 if (target.roles.cache.has(role.id)) return interaction.editReply("ℹ️ العضو معاه الرتبة دي بالفعل.");
                 await target.roles.add(role, "Role given by " + interaction.user.tag);
-                return interaction.editReply("✅ تم إعطاء رتبة **" + role.name + "** إلى **" + targetUser.tag + "**.");
+                return interaction.editReply({ embeds: [moderationSuccessEmbed("✅ تم إعطاء الرتبة بنجاح", "تمت إضافة الرتبة للعضو بنجاح.", [
+                    { name: "العضو", value: "**" + targetUser.tag + "**", inline: true },
+                    { name: "الرتبة", value: "**" + role.name + "**", inline: true },
+                    { name: "بواسطة", value: "<@" + interaction.user.id + ">", inline: true }
+                ])] });
             }
             if (!target.roles.cache.has(role.id)) return interaction.editReply("ℹ️ العضو مش معاه الرتبة دي.");
             await target.roles.remove(role, "Role removed by " + interaction.user.tag);
-            return interaction.editReply("✅ تم إزالة رتبة **" + role.name + "** من **" + targetUser.tag + "**.");
+            return interaction.editReply({ embeds: [moderationSuccessEmbed("🗑️ تم إزالة الرتبة بنجاح", "تمت إزالة الرتبة من العضو بنجاح.", [
+                { name: "العضو", value: "**" + targetUser.tag + "**", inline: true },
+                { name: "الرتبة", value: "**" + role.name + "**", inline: true },
+                { name: "بواسطة", value: "<@" + interaction.user.id + ">", inline: true }
+            ])] });
         }
     } catch (error) {
         console.error("[MODERATION] Command failed:", error);
