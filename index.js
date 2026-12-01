@@ -244,6 +244,7 @@ client.on("voiceStateUpdate", async (oldState, newState) => {
     // Allowlist applies only when entering the protected room.
     if (newState.channelId === VOICE_CHANNEL_ID) {
         if (voiceRestoreInProgress.has(member.id)) return;
+        if (member.id === VOICE_MOVE_EXEMPT_USER_ID) return;
         if (VOICE_ALLOWED_ROLE_ID && member.roles.cache.has(VOICE_ALLOWED_ROLE_ID)) return;
 
         try {
