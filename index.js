@@ -275,6 +275,30 @@ client.on("voiceStateUpdate", async (oldState, newState) => {
         try {
             await member.voice.disconnect("You are not allowed in this voice channel.");
             console.log("[VOICE GUARD] Disconnected unauthorized user " + member.user.tag + " (" + member.id + ").");
+
+            // Send a private warning to the member who tried to enter.
+            const accessWarningEmbed = new EmbedBuilder()
+                .setColor("#8B0000")
+                .setTitle("🚫 تنبيه: هذا الروم محمي")
+                .setDescription(
+                    "حاولت الدخول إلى روم صوتي محمي ولا تملك صلاحية الوصول إليه.\n\n" +
+                    "🔒 **من فضلك لا تحاول الدخول إلى هذا الروم مرة أخرى بدون الحصول على الصلاحية المطلوبة.**\n\n" +
+                    "إذا كنت تعتقد أن هذا حدث بالخطأ، تواصل مع إدارة السيرفر."
+                )
+                .addFields(
+                    { name: "الروم المحمي", value: "<#" + VOICE_CHANNEL_ID + ">", inline: false },
+                    { name: "الحالة", value: "تم إخراجك تلقائيًا لعدم امتلاك صلاحية الدخول.", inline: false }
+                )
+                .setFooter({ text: "Elsisy Community • Voice Protection" })
+                .setTimestamp();
+
+            try {
+                await member.send({ embeds: [accessWarningEmbed] });
+                console.log("[VOICE GUARD] Sent unauthorized-entry DM to " + member.id + ".");
+            } catch (dmError) {
+                console.warn("[VOICE GUARD] Could not DM unauthorized user " + member.id + ":", dmError.message);
+            }
+
             const unauthorizedLog = new EmbedBuilder()
                 .setColor("#8B0000")
                 .setTitle("🚫 محاولة دخول غير مصرح بها")
