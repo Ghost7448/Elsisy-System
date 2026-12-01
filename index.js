@@ -130,24 +130,31 @@ async function handleModerationCommand(interaction) {
     const command = interaction.commandName;
     const reason = interaction.options.getString("reason")?.trim() || "No reason provided";
     const actor = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
-    const permissions = { ban: PermissionFlagsBits.BanMembers, kick: PermissionFlagsBits.KickMembers, timeout: PermissionFlagsBits.ModerateMembers, role: PermissionFlagsBits.ManageRoles };
-    if (!actor || !actor.permissions.has(permissions[command])) {
-        return interaction.reply({ content: "❌ ليس لديك صلاحية استخدام الأمر ده.", ephemeral: true });
-    }
+    const hasPermission = actor && (
+        (command === "ban" && actor.permissions.has(PermissionFlagsBits.BanMembers)) ||
+        (command === "kick" && actor.permissions.has(PermissionFlagsBits.KickMembers)) ||
+        (command === "timeout" && (actor.permissions.has(PermissionFlagsBits.KickMembers) || actor.permissions.has(PermissionFlagsBits.BanMembers) || actor.permissions.has(PermissionFlagsBits.ModerateMembers))) ||
+        (command === "role" && actor.permissions.has(PermissionFlagsBits.ManageRoles))
+    );
+    if (!hasPermission) return interaction.reply({ content: "❌ مش معاك الصلاحية المطلوبة للأمر ده.", ephemeral: true });
     await interaction.deferReply({ ephemeral: true });
     try {
         const targetUser = interaction.options.getUser("user");
         const target = await interaction.guild.members.fetch(targetUser.id).catch(() => null);
         const botMember = interaction.guild.members.me;
         if (command === "ban") {
+            if (targetUser.id === interaction.user.id) return interaction.editReply("❌ مينفعش تحظر نفسك.");
             if (target && (target.id === interaction.guild.ownerId || (!target.bannable) || (target.roles.highest.position >= actor.roles.highest.position && actor.id !== interaction.guild.ownerId))) return interaction.editReply("❌ لا يمكن حظر العضو بسبب ترتيب الرتب أو صلاحيات البوت.");
             await interaction.guild.members.ban(targetUser.id, { reason: reason.slice(0, 500) });
             return interaction.editReply("✅ تم حظر **" + targetUser.tag + "**" + (reason !== "No reason provided" ? "\n**السبب:** " + reason : ""));
         }
         if (!target) return interaction.editReply("❌ العضو مش موجود في السيرفر.");
-        if (target.id === interaction.user.id || target.id === interaction.guild.ownerId) return interaction.editReply("❌ مينفعش تنفيذ الأمر على العضو ده.");
-        if (target.roles.highest.position >= actor.roles.highest.position && actor.id !== interaction.guild.ownerId) return interaction.editReply("❌ مينفعش تنفذ الأمر على عضو رتبته مساوية أو أعلى من رتبتك.");
-        if (target.roles.highest.position >= botMember.roles.highest.position) return interaction.editReply("❌ رتبة العضو أعلى من رتبة البوت أو مساوية لها.");
+        if (target.id === interaction.user.id && (command === "kick" || command === "timeout")) return interaction.editReply("❌ مينفعش تعمل الأمر ده على نفسك.");
+        if (target.id === interaction.guild.ownerId) return interaction.editReply("❌ مينفعش تنفيذ الأمر على مالك السيرفر.");
+        if (command !== "role") {
+            if (target.roles.highest.position >= actor.roles.highest.position && actor.id !== interaction.guild.ownerId) return interaction.editReply("❌ مينفعش تنفذ الأمر على عضو رتبته مساوية أو أعلى من رتبتك.");
+            if (target.roles.highest.position >= botMember.roles.highest.position) return interaction.editReply("❌ رتبة العضو أعلى من رتبة البوت أو مساوية لها.");
+        }
         if (command === "kick") {
             if (!target.kickable) return interaction.editReply("❌ البوت مش قادر يطرد العضو ده.");
             await target.kick(reason.slice(0, 500));
@@ -166,7 +173,7 @@ async function handleModerationCommand(interaction) {
             const role = interaction.options.getRole("role");
             if (role.managed || role.id === interaction.guild.id) return interaction.editReply("❌ لا يمكن إدارة الرتبة دي.");
             if (role.position >= botMember.roles.highest.position) return interaction.editReply("❌ رتبة البوت لازم تكون أعلى من الرتبة المطلوبة.");
-            if (role.position >= actor.roles.highest.position && actor.id !== interaction.guild.ownerId) return interaction.editReply("❌ رتبتك لازم تكون أعلى من الرتبة المطلوبة.");
+            if (role.position >= actor.roles.highest.position && actor.id !== interaction.guild.ownerId) return interaction.editReply("❌ مينفعش تدي أو تشيل رتبة أعلى من أعلى رتبة معاك أو مساوية ليها.");
             if (action === "give") {
                 if (target.roles.cache.has(role.id)) return interaction.editReply("ℹ️ العضو معاه الرتبة دي بالفعل.");
                 await target.roles.add(role, "Role given by " + interaction.user.tag);
