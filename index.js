@@ -198,21 +198,13 @@ async function handleModerationCommand(interaction) {
             if (role.position >= botMember.roles.highest.position) return interaction.editReply("❌ رتبة البوت لازم تكون أعلى من الرتبة المطلوبة.");
             if (role.position >= actor.roles.highest.position && actor.id !== interaction.guild.ownerId) return interaction.editReply("❌ مينفعش تدي أو تشيل رتبة أعلى من أعلى رتبة معاك أو مساوية ليها.");
             if (action === "give") {
-                if (target.roles.cache.has(role.id)) return interaction.editReply("ℹ️ العضو معاه الرتبة دي بالفعل.");
+                if (target.roles.cache.has(role.id)) return interaction.editReply({ embeds: [moderationSuccessEmbed("ℹ️ العضو معاه الرتبة بالفعل", "العضو <@" + targetUser.id + "> معاه رتبة **" + role.name + "** بالفعل.")] });
                 await target.roles.add(role, "Role given by " + interaction.user.tag);
-                return interaction.editReply({ embeds: [moderationSuccessEmbed("✅ تم إعطاء الرتبة بنجاح", "تمت إضافة الرتبة للعضو بنجاح.", [
-                    { name: "العضو", value: "**" + targetUser.tag + "**", inline: true },
-                    { name: "الرتبة", value: "**" + role.name + "**", inline: true },
-                    { name: "بواسطة", value: "<@" + interaction.user.id + ">", inline: true }
-                ])] });
+                return interaction.editReply({ embeds: [moderationSuccessEmbed("✅ تم إعطاء الرتبة بنجاح", "تم إعطاء رتبة **" + role.name + "** للعضو <@" + targetUser.id + ">.")] });
             }
-            if (!target.roles.cache.has(role.id)) return interaction.editReply("ℹ️ العضو مش معاه الرتبة دي.");
+            if (!target.roles.cache.has(role.id)) return interaction.editReply({ embeds: [moderationSuccessEmbed("ℹ️ العضو مش معاه الرتبة", "العضو <@" + targetUser.id + "> مش معاه رتبة **" + role.name + "** من الأساس.")] });
             await target.roles.remove(role, "Role removed by " + interaction.user.tag);
-            return interaction.editReply({ embeds: [moderationSuccessEmbed("🗑️ تم إزالة الرتبة بنجاح", "تمت إزالة الرتبة من العضو بنجاح.", [
-                { name: "العضو", value: "**" + targetUser.tag + "**", inline: true },
-                { name: "الرتبة", value: "**" + role.name + "**", inline: true },
-                { name: "بواسطة", value: "<@" + interaction.user.id + ">", inline: true }
-            ])] });
+            return interaction.editReply({ embeds: [moderationSuccessEmbed("🗑️ تم إزالة الرتبة بنجاح", "تم إزالة رتبة **" + role.name + "** من العضو <@" + targetUser.id + ">.")] });
         }
     } catch (error) {
         console.error("[MODERATION] Command failed:", error);
