@@ -283,6 +283,7 @@ client.on("voiceStateUpdate", async (oldState, newState) => {
                 .setDescription(
                     "حاولت الدخول إلى روم صوتي محمي ولا تملك صلاحية الوصول إليه.\n\n" +
                     "🔒 **من فضلك لا تحاول الدخول إلى هذا الروم مرة أخرى بدون الحصول على الصلاحية المطلوبة.**\n\n" +
+                    "إذا كنت تعتقد أن هذا حدث بالخطأ، تواصل مع إدارة السيرفر."
                 )
                 .addFields(
                     { name: "الروم المحمي", value: "<#" + VOICE_CHANNEL_ID + ">", inline: false },
