@@ -9,7 +9,8 @@ const {
     ButtonStyle,
     SlashCommandBuilder,
     REST,
-    Routes
+    Routes,
+    PermissionFlagsBits
 } = require("discord.js");
 
 const client = new Client({
@@ -78,11 +79,25 @@ const LOGO =
 'https://cdn.discordapp.com/attachments/1469082883498184899/1576292333689774350/file_00000000d56882109603ce1529f02714.png?ex=6b0c6422&is=6b0b12a2&hm=fb4574e2620231196f4ed4e39ecc0c8a5664b584eb9357f9ef1563382eeb7d37&';
 
 const commands = [
-new SlashCommandBuilder()
-.setName("roles")
-.setDescription("Send notification roles panel")
-.toJSON()
-];
+    new SlashCommandBuilder().setName("roles").setDescription("Send notification roles panel"),
+    new SlashCommandBuilder().setName("ban").setDescription("Ban a member")
+        .addUserOption(o => o.setName("user").setDescription("Member to ban").setRequired(true))
+        .addStringOption(o => o.setName("reason").setDescription("Reason (optional)").setRequired(false)),
+    new SlashCommandBuilder().setName("kick").setDescription("Kick a member")
+        .addUserOption(o => o.setName("user").setDescription("Member to kick").setRequired(true))
+        .addStringOption(o => o.setName("reason").setDescription("Reason (optional)").setRequired(false)),
+    new SlashCommandBuilder().setName("timeout").setDescription("Timeout a member")
+        .addUserOption(o => o.setName("user").setDescription("Member to timeout").setRequired(true))
+        .addStringOption(o => o.setName("duration").setDescription("Duration: 10m, 2h, 1d (max 28d)").setRequired(true))
+        .addStringOption(o => o.setName("reason").setDescription("Reason (optional)").setRequired(false)),
+    new SlashCommandBuilder().setName("role").setDescription("Give or remove a role")
+        .addSubcommand(sc => sc.setName("give").setDescription("Give a role to a member")
+            .addUserOption(o => o.setName("user").setDescription("Member").setRequired(true))
+            .addRoleOption(o => o.setName("role").setDescription("Role to give").setRequired(true)))
+        .addSubcommand(sc => sc.setName("remove").setDescription("Remove a role from a member")
+            .addUserOption(o => o.setName("user").setDescription("Member").setRequired(true))
+            .addRoleOption(o => o.setName("role").setDescription("Role to remove").setRequired(true)))
+].map(command => command.toJSON());
 
 const rest = new REST({ version: "10" }).setToken(process.env.TOKEN);
 
@@ -99,6 +114,74 @@ console.log(err);
 }
 })();
 
+// ===========================
+// Moderation commands
+// ===========================
+function parseTimeoutDuration(input) {
+    const match = String(input).trim().toLowerCase().match(/^(\d+)(s|m|h|d)$/);
+    if (!match) return null;
+    const amount = Number(match[1]);
+    const milliseconds = amount * ({ s: 1000, m: 60000, h: 3600000, d: 86400000 }[match[2]]);
+    if (!Number.isSafeInteger(milliseconds) || milliseconds < 1000 || milliseconds > 28 * 86400000) return null;
+    return milliseconds;
+}
+
+async function handleModerationCommand(interaction) {
+    const command = interaction.commandName;
+    const reason = interaction.options.getString("reason")?.trim() || "No reason provided";
+    const actor = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
+    const permissions = { ban: PermissionFlagsBits.BanMembers, kick: PermissionFlagsBits.KickMembers, timeout: PermissionFlagsBits.ModerateMembers, role: PermissionFlagsBits.ManageRoles };
+    if (!actor || !actor.permissions.has(permissions[command])) {
+        return interaction.reply({ content: "❌ ليس لديك صلاحية استخدام الأمر ده.", ephemeral: true });
+    }
+    await interaction.deferReply({ ephemeral: true });
+    try {
+        const targetUser = interaction.options.getUser("user");
+        const target = await interaction.guild.members.fetch(targetUser.id).catch(() => null);
+        const botMember = interaction.guild.members.me;
+        if (command === "ban") {
+            if (target && (target.id === interaction.guild.ownerId || (!target.bannable) || (target.roles.highest.position >= actor.roles.highest.position && actor.id !== interaction.guild.ownerId))) return interaction.editReply("❌ لا يمكن حظر العضو بسبب ترتيب الرتب أو صلاحيات البوت.");
+            await interaction.guild.members.ban(targetUser.id, { reason: reason.slice(0, 500) });
+            return interaction.editReply("✅ تم حظر **" + targetUser.tag + "**" + (reason !== "No reason provided" ? "\n**السبب:** " + reason : ""));
+        }
+        if (!target) return interaction.editReply("❌ العضو مش موجود في السيرفر.");
+        if (target.id === interaction.user.id || target.id === interaction.guild.ownerId) return interaction.editReply("❌ مينفعش تنفيذ الأمر على العضو ده.");
+        if (target.roles.highest.position >= actor.roles.highest.position && actor.id !== interaction.guild.ownerId) return interaction.editReply("❌ مينفعش تنفذ الأمر على عضو رتبته مساوية أو أعلى من رتبتك.");
+        if (target.roles.highest.position >= botMember.roles.highest.position) return interaction.editReply("❌ رتبة العضو أعلى من رتبة البوت أو مساوية لها.");
+        if (command === "kick") {
+            if (!target.kickable) return interaction.editReply("❌ البوت مش قادر يطرد العضو ده.");
+            await target.kick(reason.slice(0, 500));
+            return interaction.editReply("✅ تم طرد **" + targetUser.tag + "**" + (reason !== "No reason provided" ? "\n**السبب:** " + reason : ""));
+        }
+        if (command === "timeout") {
+            const durationText = interaction.options.getString("duration");
+            const duration = parseTimeoutDuration(durationText);
+            if (!duration) return interaction.editReply("❌ المدة غير صحيحة. استخدم `10m` أو `2h` أو `1d`، والحد الأقصى 28 يوم.");
+            if (!target.moderatable) return interaction.editReply("❌ البوت مش قادر يعمل Timeout للعضو ده.");
+            await target.timeout(duration, reason.slice(0, 500));
+            return interaction.editReply("✅ تم عمل Timeout لـ **" + targetUser.tag + "** لمدة **" + durationText + "**" + (reason !== "No reason provided" ? "\n**السبب:** " + reason : ""));
+        }
+        if (command === "role") {
+            const action = interaction.options.getSubcommand();
+            const role = interaction.options.getRole("role");
+            if (role.managed || role.id === interaction.guild.id) return interaction.editReply("❌ لا يمكن إدارة الرتبة دي.");
+            if (role.position >= botMember.roles.highest.position) return interaction.editReply("❌ رتبة البوت لازم تكون أعلى من الرتبة المطلوبة.");
+            if (role.position >= actor.roles.highest.position && actor.id !== interaction.guild.ownerId) return interaction.editReply("❌ رتبتك لازم تكون أعلى من الرتبة المطلوبة.");
+            if (action === "give") {
+                if (target.roles.cache.has(role.id)) return interaction.editReply("ℹ️ العضو معاه الرتبة دي بالفعل.");
+                await target.roles.add(role, "Role given by " + interaction.user.tag);
+                return interaction.editReply("✅ تم إعطاء رتبة **" + role.name + "** إلى **" + targetUser.tag + "**.");
+            }
+            if (!target.roles.cache.has(role.id)) return interaction.editReply("ℹ️ العضو مش معاه الرتبة دي.");
+            await target.roles.remove(role, "Role removed by " + interaction.user.tag);
+            return interaction.editReply("✅ تم إزالة رتبة **" + role.name + "** من **" + targetUser.tag + "**.");
+        }
+    } catch (error) {
+        console.error("[MODERATION] Command failed:", error);
+        return interaction.editReply("❌ حصل خطأ أثناء تنفيذ الأمر. اتأكد من صلاحيات البوت وترتيب الرتب.");
+    }
+}
+
 //==============================
 
 client.once("ready", () => {
@@ -110,6 +193,11 @@ console.log(`${client.user.tag} Ready`);
 client.on("interactionCreate", async interaction => {
 
 if (interaction.isChatInputCommand()) {
+
+if (["ban", "kick", "timeout", "role"].includes(interaction.commandName)) {
+    await handleModerationCommand(interaction);
+    return;
+}
 
 if (interaction.commandName !== "roles") return;
 
