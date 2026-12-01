@@ -33,13 +33,8 @@ const CHANNEL_ID = process.env.CHANNEL_ID;
 const CLIENT_ID = process.env.CLIENT_ID;
 const GUILD_ID = process.env.GUILD_ID;
 
-// Voice room access allowlist (Discord user IDs separated by commas in .env)
-const VOICE_ALLOWED_USER_IDS = new Set(
-    (process.env.VOICE_ALLOWED_USER_IDS || "")
-        .split(",")
-        .map(id => id.trim())
-        .filter(Boolean)
-);
+// Discord role allowed to enter the protected voice room (role ID in .env)
+const VOICE_ALLOWED_ROLE_ID = process.env.VOICE_ALLOWED_ROLE_ID;
 
 const VOICE_CHANNEL_ID = "1540356521043697745";
 
@@ -249,7 +244,7 @@ client.on("voiceStateUpdate", async (oldState, newState) => {
     // Allowlist applies only when entering the protected room.
     if (newState.channelId === VOICE_CHANNEL_ID) {
         if (voiceRestoreInProgress.has(member.id)) return;
-        if (VOICE_ALLOWED_USER_IDS.has(member.id)) return;
+        if (VOICE_ALLOWED_ROLE_ID && member.roles.cache.has(VOICE_ALLOWED_ROLE_ID)) return;
 
         try {
             await member.voice.disconnect("You are not allowed in this voice channel.");
