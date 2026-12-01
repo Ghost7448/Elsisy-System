@@ -41,6 +41,31 @@ const VOICE_CHANNEL_ID = "1540356521043697745";
 // This user may move members out of the protected room without restrictions.
 const VOICE_MOVE_EXEMPT_USER_ID = "414139047309475851";
 
+// Voice protection logs (set these in the hosting provider's environment variables).
+const VOICE_LOG_GUILD_ID = process.env.VOICE_LOG_GUILD_ID;
+const VOICE_LOG_CHANNEL_ID = process.env.VOICE_LOG_CHANNEL_ID;
+
+async function sendVoiceProtectionLog(embed) {
+    if (!VOICE_LOG_GUILD_ID || !VOICE_LOG_CHANNEL_ID) {
+        console.warn("[VOICE GUARD] Logs are disabled. Set VOICE_LOG_GUILD_ID and VOICE_LOG_CHANNEL_ID in .env.");
+        return;
+    }
+
+    try {
+        const logGuild = await client.guilds.fetch(VOICE_LOG_GUILD_ID);
+        const logChannel = await logGuild.channels.fetch(VOICE_LOG_CHANNEL_ID);
+
+        if (!logChannel || !logChannel.isTextBased() || !logChannel.send) {
+            console.warn("[VOICE GUARD] Log channel was not found or is not a text channel.");
+            return;
+        }
+
+        await logChannel.send({ embeds: [embed] });
+    } catch (error) {
+        console.error("[VOICE GUARD] Failed to send protection log:", error);
+    }
+}
+
 const ALLOWED_ROLE_ID = "1529144144096919623";
 
 const KICK_ROLE_ID = "1529144169354891435";
@@ -250,6 +275,19 @@ client.on("voiceStateUpdate", async (oldState, newState) => {
         try {
             await member.voice.disconnect("You are not allowed in this voice channel.");
             console.log("[VOICE GUARD] Disconnected unauthorized user " + member.user.tag + " (" + member.id + ").");
+            const unauthorizedLog = new EmbedBuilder()
+                .setColor("#8B0000")
+                .setTitle("🚫 محاولة دخول غير مصرح بها")
+                .setDescription("تم رصد محاولة دخول إلى الروم المحمي بدون صلاحية.")
+                .addFields(
+                    { name: "العضو", value: "<@" + member.id + ">\n" + member.user.tag, inline: true },
+                    { name: "User ID", value: "`" + member.id + "`", inline: true },
+                    { name: "الروم", value: "<#" + VOICE_CHANNEL_ID + ">", inline: false },
+                    { name: "الإجراء", value: "تم فصل العضو تلقائيًا.", inline: false }
+                )
+                .setThumbnail(member.user.displayAvatarURL())
+                .setTimestamp();
+            await sendVoiceProtectionLog(unauthorizedLog);
         } catch (err) {
             console.error("[VOICE GUARD] Failed to disconnect unauthorized user " + member.id + ":", err);
         }
@@ -342,6 +380,19 @@ client.on("voiceStateUpdate", async (oldState, newState) => {
     // Exempt this mover: allow the move and skip all restoration/DM warnings.
     if (actor.id === VOICE_MOVE_EXEMPT_USER_ID) {
         console.log("[VOICE GUARD] Exempt mover " + actor.id + " moved " + member.user.tag + "; allowing the move without warnings.");
+        const exemptMoveLog = new EmbedBuilder()
+            .setColor("#8B0000")
+            .setTitle("ℹ️ تسجيل سحب عضو - مسموح")
+            .setDescription("تم رصد سحب عضو من الروم المحمي بواسطة الشخص المستثنى من الحماية.")
+            .addFields(
+                { name: "الشخص الذي قام بالسحب", value: "<@" + actor.id + ">\n" + (actor.tag || actor.username) + "\nID: `" + actor.id + "`", inline: false },
+                { name: "العضو المسحوب", value: "<@" + member.id + ">\n" + member.user.tag + "\nID: `" + member.id + "`", inline: false },
+                { name: "من", value: "<#" + VOICE_CHANNEL_ID + ">", inline: true },
+                { name: "إلى", value: "<#" + destinationChannelId + ">", inline: true },
+                { name: "النتيجة", value: "السحب مسموح ولم يتم إرجاع العضو.", inline: false }
+            )
+            .setTimestamp();
+        await sendVoiceProtectionLog(exemptMoveLog);
         return;
     }
 
@@ -356,11 +407,37 @@ client.on("voiceStateUpdate", async (oldState, newState) => {
     } catch (restoreError) {
         console.error("[VOICE GUARD] Failed to restore member " + member.id +
             ". Check Move Members permission in BOTH voice channels:", restoreError);
+        const failedMoveLog = new EmbedBuilder()
+            .setColor("#8B0000")
+            .setTitle("⚠️ محاولة سحب عضو - فشل إرجاعه")
+            .addFields(
+                { name: "الشخص الذي قام بالسحب", value: "<@" + actor.id + ">\n" + (actor.tag || actor.username) + "\nID: `" + actor.id + "`", inline: false },
+                { name: "العضو المسحوب", value: "<@" + member.id + ">\n" + member.user.tag + "\nID: `" + member.id + "`", inline: false },
+                { name: "من", value: "<#" + VOICE_CHANNEL_ID + ">", inline: true },
+                { name: "إلى", value: "<#" + destinationChannelId + ">", inline: true },
+                { name: "النتيجة", value: "تم رصد المحاولة لكن البوت فشل في إرجاع العضو. راجع صلاحيات Move Members.", inline: false }
+            )
+            .setTimestamp();
+        await sendVoiceProtectionLog(failedMoveLog);
         voiceRestoreInProgress.delete(member.id);
         return;
     }
 
     setTimeout(() => voiceRestoreInProgress.delete(member.id), 5000);
+
+    const blockedMoveLog = new EmbedBuilder()
+        .setColor("#8B0000")
+        .setTitle("🚨 محاولة سحب عضو غير مسموح بها")
+        .setDescription("تم رصد محاولة سحب عضو من الروم المحمي وتم إرجاعه تلقائيًا.")
+        .addFields(
+            { name: "الشخص الذي قام بالسحب", value: "<@" + actor.id + ">\n" + (actor.tag || actor.username) + "\nID: `" + actor.id + "`", inline: false },
+            { name: "العضو المسحوب", value: "<@" + member.id + ">\n" + member.user.tag + "\nID: `" + member.id + "`", inline: false },
+            { name: "من", value: "<#" + VOICE_CHANNEL_ID + ">", inline: true },
+            { name: "إلى", value: "<#" + destinationChannelId + ">", inline: true },
+            { name: "النتيجة", value: "تم منع السحب وإرجاع العضو للروم المحمي.", inline: false }
+        )
+        .setTimestamp();
+    await sendVoiceProtectionLog(blockedMoveLog);
 
     const warningEmbed = new EmbedBuilder()
         .setColor("#8B0000")
