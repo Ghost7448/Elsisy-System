@@ -7,6 +7,9 @@ const {
     ActionRowBuilder,
     ButtonBuilder,
     ButtonStyle,
+    ModalBuilder,
+    TextInputBuilder,
+    TextInputStyle,
     SlashCommandBuilder,
     REST,
     Routes,
@@ -79,6 +82,7 @@ const LOGO =
 'https://cdn.discordapp.com/attachments/1469082883498184899/1576292333689774350/file_00000000d56882109603ce1529f02714.png?ex=6b0c6422&is=6b0b12a2&hm=fb4574e2620231196f4ed4e39ecc0c8a5664b584eb9357f9ef1563382eeb7d37&';
 
 const commands = [
+    new SlashCommandBuilder().setName("rate").setDescription("Create a star rating message"),
     new SlashCommandBuilder().setName("roles").setDescription("Send notification roles panel"),
     new SlashCommandBuilder().setName("ban").setDescription("Ban a member")
         .addUserOption(o => o.setName("user").setDescription("Member to ban").setRequired(true))
@@ -213,6 +217,73 @@ async function handleModerationCommand(interaction) {
 }
 
 //==============================
+// Rate modals
+//==============================
+
+client.on("interactionCreate", async interaction => {
+    if (!interaction.isModalSubmit()) return;
+
+    if (interaction.customId === "rate_setup_modal") {
+        const message = interaction.fields.getTextInputValue("rate_message").trim();
+        if (!message) {
+            return interaction.reply({ content: "❌ لازم تكتب الرسالة الأول.", ephemeral: true });
+        }
+
+        const embed = new EmbedBuilder()
+            .setColor("#8B0000")
+            .setDescription(message)
+            .setFooter({ text: "Elsisy Community • Rating" })
+            .setTimestamp();
+
+        const row = new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId("rate_vote_1").setLabel("⭐").setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId("rate_vote_2").setLabel("⭐⭐").setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId("rate_vote_3").setLabel("⭐⭐⭐").setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId("rate_vote_4").setLabel("⭐⭐⭐⭐").setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId("rate_vote_5").setLabel("⭐⭐⭐⭐⭐").setStyle(ButtonStyle.Secondary)
+        );
+
+        await interaction.reply({ content: "✅ تم إنشاء رسالة التقييم.", ephemeral: true });
+        await interaction.channel.send({ embeds: [embed], components: [row] });
+        return;
+    }
+
+    const match = interaction.customId.match(/^rate_reason_([1-5])_(\d+)$/);
+    if (!match) return;
+
+    const stars = Number(match[1]);
+    const ratingMessageId = match[2];
+    const reason = interaction.fields.getTextInputValue("rate_reason").trim();
+    if (!reason) {
+        return interaction.reply({ content: "❌ لازم تكتب سبب التقييم.", ephemeral: true });
+    }
+
+    try {
+        const recipient = await client.users.fetch("1229173247157997721");
+        const sourceEmbed = interaction.message?.embeds?.[0];
+        const ratingEmbed = new EmbedBuilder()
+            .setColor("#8B0000")
+            .setTitle("⭐ تقييم جديد")
+            .setDescription(sourceEmbed?.description || "تم استلام تقييم جديد.")
+            .addFields(
+                { name: "التقييم", value: "⭐".repeat(stars) + " (" + stars + "/5)", inline: false },
+                { name: "سبب التقييم", value: reason.slice(0, 1024), inline: false },
+                { name: "صاحب التقييم", value: "<@" + interaction.user.id + ">\n" + interaction.user.tag, inline: false },
+                { name: "رسالة التقييم", value: "\x60" + ratingMessageId + "\x60", inline: false }
+            )
+            .setThumbnail(interaction.user.displayAvatarURL())
+            .setFooter({ text: "Elsisy Community • Rating System" })
+            .setTimestamp();
+
+        await recipient.send({ embeds: [ratingEmbed] });
+        return interaction.reply({ content: "✅ تم إرسال تقييمك بنجاح، شكرًا ليك!", ephemeral: true });
+    } catch (error) {
+        console.error("[RATE] Failed to deliver rating DM:", error);
+        return interaction.reply({ content: "❌ مقدرناش نبعت التقييم. ممكن تكون الرسائل الخاصة مقفولة عند المستلم.", ephemeral: true });
+    }
+});
+
+//==============================
 
 client.once("ready", () => {
 console.log(`${client.user.tag} Ready`);
@@ -223,6 +294,23 @@ console.log(`${client.user.tag} Ready`);
 client.on("interactionCreate", async interaction => {
 
 if (interaction.isChatInputCommand()) {
+
+if (interaction.commandName === "rate") {
+    const modal = new ModalBuilder()
+        .setCustomId("rate_setup_modal")
+        .setTitle("إعداد رسالة التقييم");
+
+    const messageInput = new TextInputBuilder()
+        .setCustomId("rate_message")
+        .setLabel("الرسالة اللي هتظهر في الإمبيد")
+        .setStyle(TextInputStyle.Paragraph)
+        .setPlaceholder("اكتب رسالة التقييم هنا...")
+        .setRequired(true)
+        .setMaxLength(3500);
+
+    modal.addComponents(new ActionRowBuilder().addComponents(messageInput));
+    return interaction.showModal(modal);
+}
 
 if (["ban", "kick", "timeout", "role"].includes(interaction.commandName)) {
     await handleModerationCommand(interaction);
@@ -310,6 +398,25 @@ components: [row]
 //==============================
 
 if (interaction.isButton()) {
+
+const rateButtonMatch = interaction.customId.match(/^rate_vote_([1-5])$/);
+if (rateButtonMatch) {
+    const stars = Number(rateButtonMatch[1]);
+    const modal = new ModalBuilder()
+        .setCustomId("rate_reason_" + stars + "_" + interaction.message.id)
+        .setTitle("سبب التقييم");
+
+    const reasonInput = new TextInputBuilder()
+        .setCustomId("rate_reason")
+        .setLabel("اكتب سبب اختيارك للتقييم")
+        .setStyle(TextInputStyle.Paragraph)
+        .setPlaceholder("اكتب رأيك أو سبب التقييم...")
+        .setRequired(true)
+        .setMaxLength(1500);
+
+    modal.addComponents(new ActionRowBuilder().addComponents(reasonInput));
+    return interaction.showModal(modal);
+}
 
 let roleId;
 
