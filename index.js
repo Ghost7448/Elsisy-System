@@ -468,6 +468,9 @@ ephemeral: true
 // Prevent the allowlist check from interrupting a member while the bot restores them.
 const voiceRestoreInProgress = new Set();
 const voiceMoveAuditCounts = new Map();
+// Serialize rapid voice-move events so grouped Audit Log count changes are
+// consumed one event at a time instead of attributing one move to many users.
+let voiceMoveQueue = Promise.resolve();
 
 // Cache the current MemberMove counts on startup so old actions are never treated
 // as new moves after a bot restart.
@@ -546,6 +549,11 @@ client.on("voiceStateUpdate", async (oldState, newState) => {
     if (oldState.channelId !== VOICE_CHANNEL_ID || !newState.channelId) return;
     if (voiceRestoreInProgress.has(member.id)) return;
 
+    const processMove = async () => {
+    // Ignore stale events if the member has already moved again or was restored.
+    if (member.voice.channelId !== newState.channelId) return;
+    if (voiceRestoreInProgress.has(member.id)) return;
+
     const destinationChannelId = newState.channelId;
     const eventTime = Date.now();
     let moveEntry = null;
@@ -576,7 +584,9 @@ client.on("voiceStateUpdate", async (oldState, newState) => {
                 // cannot be mistaken for a later moderator move.
                 if (previousCount === undefined) {
                     const createdForThisEvent = entry.createdTimestamp >= eventTime - 3000;
-                    voiceMoveAuditCounts.set(entry.id, currentCount);
+                    // A new grouped entry may already contain several rapid moves.
+                    // Consume only one count for this queued voice event.
+                    voiceMoveAuditCounts.set(entry.id, currentCount - 1);
                     if (
                         createdForThisEvent &&
                         currentCount > 0 &&
@@ -586,14 +596,19 @@ client.on("voiceStateUpdate", async (oldState, newState) => {
                         executor.id !== client.user.id &&
                         executor.id !== member.id
                     ) {
+                        voiceMoveAuditCounts.set(entry.id, currentCount);
                         moveEntry = entry;
                         break;
+                    } else {
+                        voiceMoveAuditCounts.set(entry.id, currentCount);
                     }
                 } else if (currentCount > previousCount) {
                     // An existing grouped audit entry may be much older than the
                     // latest action. A count increase is the new action signal;
                     // do not reject it based on the entry's original timestamp.
-                    voiceMoveAuditCounts.set(entry.id, currentCount);
+                    // Consume one increment only. Remaining increments stay pending
+                    // for the next queued voiceStateUpdate event.
+                    voiceMoveAuditCounts.set(entry.id, previousCount + 1);
 
                     if (
                         auditDestinationId === destinationChannelId &&
@@ -643,6 +658,9 @@ client.on("voiceStateUpdate", async (oldState, newState) => {
         await sendVoiceProtectionLog(exemptMoveLog);
         return;
     }
+
+    // The member may have changed channels while the Audit Log was loading.
+    if (member.voice.channelId !== destinationChannelId) return;
 
     voiceRestoreInProgress.add(member.id);
     try {
@@ -716,6 +734,14 @@ client.on("voiceStateUpdate", async (oldState, newState) => {
     } catch (dmError) {
         console.warn("[VOICE GUARD] Could not DM affected member " + member.id + ":", dmError.message);
     }
+    };
+
+    // Queue all outgoing moves. This prevents simultaneous handlers from
+    // reading and consuming the same Audit Log count increase.
+    voiceMoveQueue = voiceMoveQueue
+        .then(processMove)
+        .catch(error => console.error("[VOICE GUARD] Queued move processing failed:", error));
+    return;
 });
 // ===========================
 // دخول عضو جديد
