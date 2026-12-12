@@ -250,9 +250,9 @@ function parseJailArgs(text,isJail){const m=text.match(/<@!?(\d+)>/);if(!m)retur
 async function doJail(message){
  if(message.author.bot||!message.guild)return;
  const text=String(message.content||"").trim();
- const isJail=/^\.سجن(?:\s|$)/.test(text),isFree=/^\.فك\s+سجن(?:\s|$)/.test(text);
- if(!isJail&&!isFree)return;
- console.log("[JAIL] Command received:",{command:isJail?".سجن":".فك سجن",guildId:message.guild.id,configuredGuildId:JAIL_GUILD_ID,authorId:message.author.id});
+ const isJail=/^\.سجن(?:\s|$)/.test(text),isFree=/^\.فك\s+سجن(?:\s|$)/.test(text),isList=/^\.المساجين\s*$/.test(text);
+ if(!isJail&&!isFree&&!isList)return;
+ console.log("[JAIL] Command received:",{command:isJail?".سجن":isFree?".فك سجن":".المساجين",guildId:message.guild.id,configuredGuildId:JAIL_GUILD_ID,authorId:message.author.id});
  if(!JAIL_GUILD_ID||!JAIL_ALLOWED_ROLE_ID||!JAIL_ROLE_ID||!JAIL_CHANNEL_ID){
   console.error("[JAIL] Missing required environment variables.");
   await message.reply("❌ إعدادات نظام السجن ناقصة في Environment Variables. راجع JAIL_GUILD_ID وJAIL_ALLOWED_ROLE_ID وJAIL_ROLE_ID وJAIL_CHANNEL_ID.");
@@ -261,6 +261,32 @@ async function doJail(message){
  if(message.guild.id!==JAIL_GUILD_ID){await message.reply("❌ أوامر السجن متاحة في السيرفر الأساسي فقط.");return;}
  if(!message.member?.roles.cache.has(JAIL_ALLOWED_ROLE_ID)){await message.reply("❌ مش معاك صلاحية استخدام أوامر السجن.");return;}
  if(!jailLoaded)await loadJail();
+ const guild=await client.guilds.fetch(JAIL_GUILD_ID);
+ if(isList){
+  const jailRole=await guild.roles.fetch(JAIL_ROLE_ID).catch(()=>null);
+  if(!jailRole){await message.reply("❌ رتبة السجن غير موجودة. راجع JAIL_ROLE_ID.");return;}
+  await guild.members.fetch();
+  const prisoners=[...guild.members.cache.values()].filter(m=>m.roles.cache.has(JAIL_ROLE_ID)).sort((a,b)=>{
+   const atA=Number(jailData[a.id]?.at)||Number.MAX_SAFE_INTEGER,atB=Number(jailData[b.id]?.at)||Number.MAX_SAFE_INTEGER;
+   return atA-atB||a.user.username.localeCompare(b.user.username);
+  });
+  const entries=prisoners.map((m,i)=>{
+   const rec=jailData[m.id],when=rec?.at?"<t:"+Math.floor(rec.at/1000)+":R>":"وقت السجن غير مسجل";
+   const duration=rec?.until?("ينتهي <t:"+Math.floor(rec.until/1000)+":R>"):"مدة غير محددة";
+   return "**"+(i+1)+".** <@"+m.id+"> — "+duration+"\n   📅 "+when;
+  });
+  if(!entries.length){
+   await message.reply({embeds:[jailEmbed("📋 قائمة المساجين").setDescription("مفيش أي أعضاء مسجونين حاليًا.").setColor("#2ECC71")]});
+   return;
+  }
+  const pages=[];
+  for(let i=0;i<entries.length;i+=30){
+   const pageEntries=entries.slice(i,i+30);
+   pages.push(jailEmbed("📋 قائمة المساجين").setDescription(pageEntries.join("\n").slice(0,4000)).setFooter({text:"Elsisy Community • Jail System | "+(i+1)+"-"+Math.min(i+30,entries.length)+" من "+entries.length}));
+  }
+  for(let i=0;i<pages.length;i+=10)await message.channel.send({embeds:pages.slice(i,i+10)});
+  return;
+ }
  const args=parseJailArgs(text,isJail);if(!args){await message.reply("❌ استخدم .سجن @العضو [المدة] [السبب] أو .فك سجن @العضو");return;}
  const guild=await client.guilds.fetch(JAIL_GUILD_ID),member=await guild.members.fetch(args.id).catch(()=>null);
  if(!member){await message.reply("❌ العضو مش موجود في السيرفر الأساسي.");return;}
