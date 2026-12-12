@@ -270,9 +270,8 @@ async function doJail(message){
    .filter(([id,rec])=>rec && (rec.guildId===guild.id || !rec.guildId))
    .sort((a,b)=>(Number(a[1].at)||Number.MAX_SAFE_INTEGER)-(Number(b[1].at)||Number.MAX_SAFE_INTEGER));
   const entries=prisoners.map(([id,rec],i)=>{
-   const when=rec.at?"<t:"+Math.floor(rec.at/1000)+":R>":"وقت السجن غير مسجل";
-   const duration=rec.until?("ينتهي <t:"+Math.floor(rec.until/1000)+":R>"):"مدة غير محددة";
-   return "**"+(i+1)+".** <@"+id+"> — "+duration+"\\n   📅 "+when;
+   const duration=rec.until?("المدة: "+jailDuration(Math.max(0,rec.until-Date.now()))):"مدة غير محددة";
+   return "**"+(i+1)+".** <@"+id+"> — "+duration;
   });
   if(!entries.length){
    await message.reply({embeds:[jailEmbed("📋 قائمة المساجين").setDescription("مفيش أي أعضاء مسجونين حاليًا.").setColor("#2ECC71")]});
