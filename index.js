@@ -248,10 +248,18 @@ function jailEmbed(title,color="#8B0000"){return new EmbedBuilder().setColor(col
 async function jailLog(embed){try{const g=await client.guilds.fetch(JAIL_LOG_GUILD_ID),ch=await g.channels.fetch(JAIL_LOG_CHANNEL_ID);if(!ch?.isTextBased()||!ch.send)throw Error("Invalid log channel");await ch.send({embeds:[embed]});}catch(e){console.error("[JAIL] log:",e);}}
 function parseJailArgs(text,isJail){const m=text.match(/<@!?(\d+)>/);if(!m)return null;const t=text.slice(m.index+m[0].length).trim().split(/\s+/).filter(Boolean);const d=isJail?parseJailTime(t):null;return {id:m[1],ms:d?.ms||null,reason:(d?t.slice(d.n):t).join(" ").trim()||"بدون سبب"};}
 async function doJail(message){
- if(message.author.bot||!message.guild||message.guild.id!==JAIL_GUILD_ID)return;
- const text=message.content.trim(),isJail=/^\\.سجن(?:\\s|$)/.test(text),isFree=/^\\.فك\\s+سجن(?:\\s|$)/.test(text);
+ if(message.author.bot||!message.guild)return;
+ const text=String(message.content||"").trim();
+ const isJail=/^\\.سجن(?:\\s|$)/.test(text),isFree=/^\\.فك\\s+سجن(?:\\s|$)/.test(text);
  if(!isJail&&!isFree)return;
- if(!message.member.roles.cache.has(JAIL_ALLOWED_ROLE_ID)){await message.reply("❌ مش معاك صلاحية استخدام أوامر السجن.");return;}
+ console.log("[JAIL] Command received:",{command:isJail?".سجن":".فك سجن",guildId:message.guild.id,configuredGuildId:JAIL_GUILD_ID,authorId:message.author.id});
+ if(!JAIL_GUILD_ID||!JAIL_ALLOWED_ROLE_ID||!JAIL_ROLE_ID||!JAIL_CHANNEL_ID){
+  console.error("[JAIL] Missing required environment variables.");
+  await message.reply("❌ إعدادات نظام السجن ناقصة في Environment Variables. راجع JAIL_GUILD_ID وJAIL_ALLOWED_ROLE_ID وJAIL_ROLE_ID وJAIL_CHANNEL_ID.");
+  return;
+ }
+ if(message.guild.id!==JAIL_GUILD_ID){await message.reply("❌ أوامر السجن متاحة في السيرفر الأساسي فقط.");return;}
+ if(!message.member?.roles.cache.has(JAIL_ALLOWED_ROLE_ID)){await message.reply("❌ مش معاك صلاحية استخدام أوامر السجن.");return;}
  if(!jailLoaded)await loadJail();
  const args=parseJailArgs(text,isJail);if(!args){await message.reply("❌ استخدم .سجن @العضو [المدة] [السبب] أو .فك سجن @العضو");return;}
  const guild=await client.guilds.fetch(JAIL_GUILD_ID),member=await guild.members.fetch(args.id).catch(()=>null);
@@ -318,7 +326,13 @@ async function expireJails(){
   }catch(e){console.error("[JAIL] expiry:",id,e);}
  }
 }
-client.on("messageCreate",async message=>{try{await doJail(message);}catch(e){console.error("[JAIL] command:",e);if(!message.author.bot)await message.reply("❌ حصل خطأ في نظام السجن.").catch(()=>{});}});
+client.on("messageCreate",async message=>{
+ try{await doJail(message);}
+ catch(e){
+  console.error("[JAIL] command failed:",e);
+  if(!message.author.bot)await message.reply("❌ حصل خطأ أثناء تنفيذ أمر السجن: "+String(e.message||e).slice(0,300)).catch(()=>{});
+ }
+});
 client.once("ready",async()=>{await loadJail();await expireJails();if(!jailTimer)jailTimer=setInterval(expireJails,15000);});
 /* ===== END JAIL SYSTEM ===== */
 
