@@ -355,8 +355,20 @@ async function expireJails(){
     await m.roles.remove(jr,"Jail duration expired");
     const roles=(rec.roles||[]).filter(x=>{const r=g.roles.cache.get(x);return r&&!r.managed&&r.position<bot.roles.highest.position;});
     if(roles.length)await m.roles.add(roles,"Restore roles after jail expired");
-    const e=jailEmbed("انتهت مدة السجن 🔓","#2ECC71").addFields({name:"العضو",value:"<@"+id+">"},{name:"الرتب المرجعة",value:roles.length?roles.map(x=>"<@&"+x+">").join(" ").slice(0,1024):"لا توجد رتب"});
-    const ch=await g.channels.fetch(JAIL_CHANNEL_ID);if(ch?.isTextBased()&&ch.send)await ch.send({embeds:[e]});await jailLog(e);
+    const restoredRoleNames = roles
+     .map(roleId => g.roles.cache.get(roleId))
+     .filter(Boolean)
+     .sort((a,b) => b.position-a.position)
+     .map(role => "• **"+role.name.replace(/\\*/g,"\\\\*")+"**");
+    const roleText = restoredRoleNames.length ? restoredRoleNames.join("\\n") : "لا توجد رتب قابلة للإرجاع";
+    const e=jailEmbed("انتهت مدة السجن 🔓","#2ECC71")
+     .setDescription("انتهت مدة سجن العضو وتم فك السجن تلقائيًا.")
+     .addFields(
+      {name:"العضو",value:"<@"+id+">",inline:true},
+      {name:"الرتب المرجعة ("+restoredRoleNames.length+")",value:roleText.slice(0,1024)}
+     );
+    // Expiry notifications are sent ONLY to the configured log server/channel.
+    await jailLog(e);
    }
    delete jailData[id];await saveJail();
   }catch(e){console.error("[JAIL] expiry:",id,e);}
