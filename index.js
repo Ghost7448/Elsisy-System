@@ -293,7 +293,7 @@ function parseJailArgs(text,isJail){const m=text.match(/<@!?(\d+)>/);if(!m)retur
 async function doJail(message){
  if(message.author.bot||!message.guild)return;
  const text=String(message.content||"").trim();
- const isJail=/^\.سجن(?:\s|$)/.test(text),isFree=/^\.فك\s+سجن(?:\s|$)/.test(text),isList=/^\.المساجين\s*$/.test(text),isFreeAll=/^\.فك\s+الجميع\s*$/.test(text);
+ const isJail=/^\.(?:سجن|حبس)(?:\s|$)/.test(text),isFree=/^\.فك\s+(?:سجن|حبس)(?:\s|$)/.test(text),isList=/^\.(?:مساجين|المساجين)\s*$/.test(text),isFreeAll=/^\.فك\s+الجميع\s*$/.test(text);
  if(!isJail&&!isFree&&!isList&&!isFreeAll)return;
  console.log("[JAIL] Command received:",{command:isJail?".سجن":isFree?".فك سجن":isFreeAll?".فك الجميع":".المساجين",guildId:message.guild.id,configuredGuildId:JAIL_GUILD_ID,authorId:message.author.id});
  if(!JAIL_GUILD_ID||!JAIL_ALLOWED_ROLE_ID||!JAIL_ROLE_ID||!JAIL_CHANNEL_ID){
@@ -401,7 +401,16 @@ async function doJail(message){
   try {
    const jailChannel=await guild.channels.fetch(JAIL_CHANNEL_ID);
    if(!jailChannel?.isTextBased()||!jailChannel.send)throw Error("Invalid jail channel");
-   const welcomeEmbed=jailEmbed("⛓️ نورت السجن").setDescription("ربنا يفك ديقتك يا اخويا 😂").setThumbnail(member.user.displayAvatarURL());
+   const welcomeMessages=[
+    "ربنا يفك ضيقتك يا أخويا 😂",
+    "شد حيلك يا بطل، كام يوم وتعدي 😂",
+    "نورت الحبس يا غالي، إقامة قصيرة إن شاء الله 😂",
+    "متقلقش، كلها فترة وتعدي يا صاحبي 😂",
+    "ربنا يعدّي الأيام دي على خير 😂",
+    "إقامة سعيدة يا نجم، بس متتعودش 😂"
+   ];
+   const welcomeMessage=welcomeMessages[Math.floor(Math.random()*welcomeMessages.length)];
+   const welcomeEmbed=jailEmbed("⛓️ نورت السجن").setDescription(welcomeMessage).setThumbnail(member.user.displayAvatarURL());
    await jailChannel.send({content:"<@"+member.id+">",embeds:[welcomeEmbed],allowedMentions:{users:[member.id]}});
   } catch(welcomeError) {
    console.error("[JAIL] Could not send jail welcome message:",welcomeError);
