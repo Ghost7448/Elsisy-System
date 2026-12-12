@@ -280,7 +280,7 @@ async function doJail(message){
   try{if(roleIds.length)await member.roles.remove(roleIds,"Jailed by "+message.author.tag);await member.roles.add(role,"Jailed by "+message.author.tag);}
   catch(e){console.error("[JAIL] role change:",e);const fresh=await guild.members.fetch(member.id).catch(()=>null);if(fresh){await fresh.roles.remove(role).catch(()=>{});if(roleIds.length)await fresh.roles.add(roleIds).catch(()=>{});}delete jailData[member.id];await saveJail();await message.reply("❌ فشل تطبيق السجن. راجع ترتيب الرتب وصلاحيات البوت.");return;}
   const duration=until?jailDuration(args.ms):"غير محددة";
-  const confirmation=jailEmbed("🔒 تم سجن العضو").setDescription("تم سجن "+member+" بنجاح.");
+  const confirmation=jailEmbed("🔒 تم سجن العضو").setDescription("تم سجن <@"+member.id+"> بنجاح.");
   await message.reply({embeds:[confirmation]});
 
   // Welcome the newly jailed member in the configured jail channel.
@@ -309,7 +309,7 @@ async function doJail(message){
   const skipped=(rec?.roles||[]).filter(id=>!available.includes(id));
   if(available.length)await member.roles.add(available,"Restore roles after jail");
   delete jailData[member.id];await saveJail();
-  const confirmation=jailEmbed("🔓 تم فك السجن","#2ECC71").setDescription("تم فك السجن عن "+member+" بنجاح.");
+  const confirmation=jailEmbed("🔓 تم فك السجن","#2ECC71").setDescription("تم فك السجن عن <@"+member.id+"> بنجاح.");
   await message.reply({embeds:[confirmation]});
   const log=jailEmbed("🔓 تم فك سجن عضو","#2ECC71").setThumbnail(member.user.displayAvatarURL()).addFields(
    {name:"العضو",value:"<@"+member.id+"> ("+member.id+")",inline:true},
