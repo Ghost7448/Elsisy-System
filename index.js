@@ -265,15 +265,14 @@ async function doJail(message){
  if(isList){
   const jailRole=await guild.roles.fetch(JAIL_ROLE_ID).catch(()=>null);
   if(!jailRole){await message.reply("❌ رتبة السجن غير موجودة. راجع JAIL_ROLE_ID.");return;}
-  await guild.members.fetch();
-  const prisoners=[...guild.members.cache.values()].filter(m=>m.roles.cache.has(JAIL_ROLE_ID)).sort((a,b)=>{
-   const atA=Number(jailData[a.id]?.at)||Number.MAX_SAFE_INTEGER,atB=Number(jailData[b.id]?.at)||Number.MAX_SAFE_INTEGER;
-   return atA-atB||a.user.username.localeCompare(b.user.username);
-  });
-  const entries=prisoners.map((m,i)=>{
-   const rec=jailData[m.id],when=rec?.at?"<t:"+Math.floor(rec.at/1000)+":R>":"وقت السجن غير مسجل";
-   const duration=rec?.until?("ينتهي <t:"+Math.floor(rec.until/1000)+":R>"):"مدة غير محددة";
-   return "**"+(i+1)+".** <@"+m.id+"> — "+duration+"\n   📅 "+when;
+  // Use persisted jail records; avoid opcode 8 (Request Guild Members) and its rate limit.
+  const prisoners=Object.entries(jailData)
+   .filter(([id,rec])=>rec && (rec.guildId===guild.id || !rec.guildId))
+   .sort((a,b)=>(Number(a[1].at)||Number.MAX_SAFE_INTEGER)-(Number(b[1].at)||Number.MAX_SAFE_INTEGER));
+  const entries=prisoners.map(([id,rec],i)=>{
+   const when=rec.at?"<t:"+Math.floor(rec.at/1000)+":R>":"وقت السجن غير مسجل";
+   const duration=rec.until?("ينتهي <t:"+Math.floor(rec.until/1000)+":R>"):"مدة غير محددة";
+   return "**"+(i+1)+".** <@"+id+"> — "+duration+"\\n   📅 "+when;
   });
   if(!entries.length){
    await message.reply({embeds:[jailEmbed("📋 قائمة المساجين").setDescription("مفيش أي أعضاء مسجونين حاليًا.").setColor("#2ECC71")]});
@@ -997,7 +996,7 @@ client.once('clientReady', async () => {
 
             const guild = await client.guilds.fetch(GUILD_ID);
 
-            await guild.members.fetch();
+            // Avoid full member fetch (Gateway opcode 8); use the existing cache.
 
             // =====================================
             // عدد الاونلاين
