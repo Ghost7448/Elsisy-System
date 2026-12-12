@@ -85,7 +85,6 @@ const LOGO =
 
 const commands = [
     new SlashCommandBuilder().setName("rate").setDescription("Create a star rating message"),
-    new SlashCommandBuilder().setName("setup").setDescription("Apply jail visibility restrictions to server channels"),
     new SlashCommandBuilder().setName("roles").setDescription("Send notification roles panel"),
     new SlashCommandBuilder().setName("ban").setDescription("Ban a member")
         .addUserOption(o => o.setName("user").setDescription("Member to ban").setRequired(true))
@@ -318,99 +317,6 @@ async function expireJails(){
 client.on("messageCreate",async message=>{try{await doJail(message);}catch(e){console.error("[JAIL] command:",e);if(!message.author.bot)await message.reply("❌ حصل خطأ في نظام السجن.").catch(()=>{});}});
 client.once("ready",async()=>{await loadJail();await expireJails();if(!jailTimer)jailTimer=setInterval(expireJails,15000);});
 /* ===== END JAIL SYSTEM ===== */
-
-//==============================
-// Rate modals
-//==============================
-
-
-client.on("interactionCreate", async interaction => {
-    if (!interaction.isChatInputCommand() || interaction.commandName !== "setup") return;
-
-    if (interaction.guildId !== JAIL_GUILD_ID) {
-        return interaction.reply({ content: "❌ الأمر ده مخصص للسيرفر الأساسي فقط.", ephemeral: true });
-    }
-
-    const actor = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
-    if (!actor || !actor.roles.cache.has(JAIL_ALLOWED_ROLE_ID)) {
-        return interaction.reply({ content: "❌ مش معاك صلاحية استخدام أمر Setup.", ephemeral: true });
-    }
-
-    await interaction.deferReply({ ephemeral: true });
-
-    try {
-        const guild = await client.guilds.fetch(JAIL_GUILD_ID);
-        const botMember = await guild.members.fetchMe();
-
-        if (!botMember.permissions.has(PermissionFlagsBits.ManageChannels)) {
-            return interaction.editReply("❌ البوت محتاج صلاحية Manage Channels عشان يعدل صلاحيات الرومات.");
-        }
-
-        const jailRole = await guild.roles.fetch(JAIL_ROLE_ID).catch(() => null);
-        if (!jailRole || jailRole.managed || jailRole.id === guild.id) {
-            return interaction.editReply("❌ رتبة السجن المحددة في JAIL_ROLE_ID غير صحيحة.");
-        }
-
-        const jailChannel = await guild.channels.fetch(JAIL_CHANNEL_ID).catch(() => null);
-        if (!jailChannel || !jailChannel.isTextBased()) {
-            return interaction.editReply("❌ روم السجن المحدد في JAIL_CHANNEL_ID غير صحيح.");
-        }
-
-        // Explicitly keep the jail room visible to the prisoner role.
-        await jailChannel.permissionOverwrites.edit(
-            jailRole,
-            { ViewChannel: true },
-            { reason: "Jail setup: allow prisoners to view the jail room" }
-        );
-
-        const channels = await guild.channels.fetch();
-        const jailCategoryId = jailChannel.parentId || null;
-        let updated = 0;
-        let failed = 0;
-        let skipped = 0;
-
-        // Keep the jail room visible to prisoners. Its parent category is left
-        // untouched so category-level deny cannot hide the jail room.
-        for (const channel of channels.values()) {
-            if (!channel || channel.id === JAIL_CHANNEL_ID || channel.id === jailCategoryId) {
-                skipped++;
-                continue;
-            }
-
-            try {
-                // Edit only ViewChannel for the jail role. Other roles,
-                // @everyone overwrites, and all other permission bits remain intact.
-                await channel.permissionOverwrites.edit(
-                    jailRole,
-                    { ViewChannel: false },
-                    { reason: "Jail setup: hide this channel from prisoners" }
-                );
-                updated++;
-            } catch (error) {
-                failed++;
-                console.error("[JAIL SETUP] Failed channel " + channel.id + " (" + channel.name + "):", error);
-            }
-        }
-
-        const result = new EmbedBuilder()
-            .setColor(failed ? "#D97706" : "#8B0000")
-            .setTitle("🔒 Jail Setup")
-            .setDescription("تم تطبيق إعدادات إخفاء الرومات عن رتبة المسجون.")
-            .addFields(
-                { name: "تم تعديلها", value: String(updated), inline: true },
-                { name: "فشل تعديلها", value: String(failed), inline: true },
-                { name: "تم استثناؤها", value: String(skipped), inline: true },
-                { name: "روم السجن", value: "<#" + JAIL_CHANNEL_ID + "> (مستثنى عشان المسجون يقدر يشوفه)", inline: false }
-            )
-            .setFooter({ text: "لم يتم حذف أي روم أو كاتيجوري أو صلاحية أخرى." })
-            .setTimestamp();
-
-        return interaction.editReply({ embeds: [result] });
-    } catch (error) {
-        console.error("[JAIL SETUP] Setup failed:", error);
-        return interaction.editReply("❌ حصل خطأ أثناء إعداد الرومات. راجع صلاحيات البوت والـ logs.");
-    }
-});
 
 client.on("interactionCreate", async interaction => {
     if (!interaction.isModalSubmit()) return;
