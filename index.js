@@ -393,6 +393,7 @@ async function doJail(message){
  if(isJail&&member.roles.cache.has(DEPUTY_MINISTER_ROLE_ID)){
   const protection=jailEmbed("نائب وزير الداخلية").setDescription("<:__:1581395835680464906> عايز تحبس نائب وزير الداخلية ؟");
   await message.reply({embeds:[protection]});
+  await member.send({embeds:[jailEmbed("محاولة حبس نائب وزير الداخلية","#8B0000").setDescription("الشخص <@"+message.author.id+"> ("+message.author.tag+") حاول يحبسك.")]}).catch(e=>console.error("[JAIL] deputy minister DM failed:",member.id,e.message));
   return;
  }
  if(isJail&&member.roles.cache.has(JAIL_PROTECTED_ROLE_ID)){const protection=jailEmbed("حماية وزير الداخلية").setDescription("<:__:1581395835680464906> هذا الشخص تحت حماية وزير الداخلية.");await message.reply({embeds:[protection]});return;}
