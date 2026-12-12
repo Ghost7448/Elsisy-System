@@ -386,14 +386,14 @@ async function doJail(message){
   await message.reply({embeds:[protection]});
   const ministers=guild.members.cache.filter(m=>m.roles.cache.has(MINISTER_ROLE_ID));
   for(const minister of ministers.values()){
-   await minister.send({embeds:[jailEmbed("محاولة حبس وزير الداخلية","#8B0000").setDescription("الشخص <@"+message.author.id+"> ("+message.author.tag+") حاول يحبسك.").addFields({name:"الشخص المستهدف",value:member.user.tag+" ("+member.id+")",inline:false})]}).catch(e=>console.error("[JAIL] minister DM failed:",minister.id,e.message));
+   await minister.send({embeds:[jailEmbed("محاولة حبس وزير الداخلية","#8B0000").setDescription("الشخص <@"+message.author.id+"> ("+message.author.tag+") حاول يحبسك.").setThumbnail(message.author.displayAvatarURL({dynamic:true,size:256})).addFields({name:"الشخص المستهدف",value:member.user.tag+" ("+member.id+")",inline:false})]}).catch(e=>console.error("[JAIL] minister DM failed:",minister.id,e.message));
   }
   return;
  }
  if(isJail&&member.roles.cache.has(DEPUTY_MINISTER_ROLE_ID)){
   const protection=jailEmbed("نائب وزير الداخلية").setDescription("<:__:1581395835680464906> عايز تحبس نائب وزير الداخلية ؟");
   await message.reply({embeds:[protection]});
-  await member.send({embeds:[jailEmbed("محاولة حبس نائب وزير الداخلية","#8B0000").setDescription("الشخص <@"+message.author.id+"> ("+message.author.tag+") حاول يحبسك.")]}).catch(e=>console.error("[JAIL] deputy minister DM failed:",member.id,e.message));
+  await member.send({embeds:[jailEmbed("محاولة حبس نائب وزير الداخلية","#8B0000").setDescription("الشخص <@"+message.author.id+"> ("+message.author.tag+") حاول يحبسك.").setThumbnail(message.author.displayAvatarURL({dynamic:true,size:256}))]}).catch(e=>console.error("[JAIL] deputy minister DM failed:",member.id,e.message));
   return;
  }
  if(isJail&&member.roles.cache.has(JAIL_PROTECTED_ROLE_ID)){const protection=jailEmbed("حماية وزير الداخلية").setDescription("<:__:1581395835680464906> هذا الشخص تحت حماية وزير الداخلية.");await message.reply({embeds:[protection]});return;}
