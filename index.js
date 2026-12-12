@@ -231,17 +231,59 @@ let jailData={}, jailLoaded=false, jailTimer=null;
 async function saveJail(){const tmp=JAIL_FILE+".tmp";await fs.writeFile(tmp,JSON.stringify(jailData,null,2));await fs.rename(tmp,JAIL_FILE);}
 async function loadJail(){try{jailData=JSON.parse(await fs.readFile(JAIL_FILE,"utf8"));if(!jailData||Array.isArray(jailData)||typeof jailData!=="object")jailData={};}catch(e){if(e.code!=="ENOENT")console.error("[JAIL] load:",e);jailData={};}jailLoaded=true;console.log("[JAIL] Loaded "+Object.keys(jailData).length+" records.");}
 function parseJailTime(tokens){
- const clean=s=>String(s).toLowerCase().replace(/[ًٌٍَُِّْـ]/g,"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
+ const clean=s=>String(s).toLowerCase()
+  .replace(/[ًٌٍَُِّْـ]/g,"")
+  .replace(/[أإآ]/g,"ا")
+  .replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
  if(!tokens.length)return null;
- const a=clean(tokens[0]),b=tokens[1]?clean(tokens[1]):"";
- const units={s:1000,sec:1000,secs:1000,second:1000,seconds:1000,m:60000,min:60000,mins:60000,minute:60000,minutes:60000,h:3600000,hr:3600000,hrs:3600000,hour:3600000,hours:3600000,d:86400000,day:86400000,days:86400000,w:604800000,week:604800000,weeks:604800000,ثانية:1000,ثانيه:1000,ثواني:1000,دقيقة:60000,دقيقه:60000,دقائق:60000,ساعة:3600000,ساعه:3600000,ساعات:3600000,يوم:86400000,ايام:86400000,أيام:86400000,اسبوع:604800000,أسبوع:604800000};
- const words={يومين:172800000,يومان:172800000,ساعتين:7200000,دقيقتين:120000,ثانيتين:2000,اسبوعين:1209600000,أسبوعين:1209600000};
- if(words[a])return {ms:words[a],n:1};
- const m=a.match(/^(\d+)(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w)$/);
- if(m){const ms=Number(m[1])*(units[m[2]]||0);if(Number.isSafeInteger(ms)&&ms>0&&ms<=315360000000)return {ms,n:1};}
- if(/^\d+$/.test(a)&&units[b]){const ms=Number(a)*units[b];if(Number.isSafeInteger(ms)&&ms>0&&ms<=315360000000)return {ms,n:2};}
- if(units[a])return {ms:units[a],n:1};
- return null;
+ const units={
+  ms:1,msec:1,msecs:1,millisecond:1,milliseconds:1,
+  s:1000,sec:1000,secs:1000,second:1000,seconds:1000,
+  m:60000,min:60000,mins:60000,minute:60000,minutes:60000,
+  h:3600000,hr:3600000,hrs:3600000,hour:3600000,hours:3600000,
+  d:86400000,day:86400000,days:86400000,
+  w:604800000,wk:604800000,wks:604800000,week:604800000,weeks:604800000,
+  mo:2592000000,mon:2592000000,month:2592000000,months:2592000000,
+  y:31536000000,yr:31536000000,yrs:31536000000,year:31536000000,years:31536000000,
+  ملي:1,مللي:1,ملليثانية:1,
+  ثانية:1000,ثانيه:1000,ثواني:1000,ثانيةً:1000,
+  دقيقة:60000,دقيقه:60000,دقائق:60000,دقايق:60000,
+  ساعة:3600000,ساعه:3600000,ساعات:3600000,
+  يوم:86400000,ايام:86400000,يومين:86400000*2,يومان:86400000*2,
+  اسبوع:604800000,اسابيع:604800000,اسبوعين:604800000*2,
+  شهر:2592000000,شهرين:2592000000*2,شهور:2592000000,اشهر:2592000000,
+  سنة:31536000000,سنه:31536000000,سنين:31536000000,سنوات:31536000000,
+  سنتين:31536000000*2,عام:31536000000,اعوام:31536000000,عامين:31536000000*2
+ };
+ const words={
+  ثانية:1000,ثانيه:1000,ثانيتين:2000,ثلاث_ثواني:3000,
+  دقيقة:60000,دقيقه:60000,دقيقتين:120000,
+  ساعة:3600000,ساعه:3600000,ساعتين:7200000,
+  يومين:172800000,يومان:172800000,
+  اسبوعين:1209600000,
+  شهرين:5184000000,
+  سنتين:63072000000,عامين:63072000000
+ };
+ const parts=tokens.map(clean);
+ let total=0,used=0,i=0;
+ while(i<parts.length){
+  const token=parts[i];
+  if(words[token]){total+=words[token];used++;i++;continue;}
+  let match=token.match(/^(\d+(?:\.\d+)?)([a-z]+)$/);
+  if(match&&units[match[2]]!==undefined){
+   total+=Number(match[1])*units[match[2]];used++;i++;continue;
+  }
+  if(/^\d+(?:\.\d+)?$/.test(token)&&parts[i+1]&&units[parts[i+1]]!==undefined){
+   total+=Number(token)*units[parts[i+1]];used+=2;i+=2;continue;
+  }
+  // Arabic number + unit separated by a space, e.g. "2 سنة".
+  if(/^\d+(?:\.\d+)?$/.test(token)&&parts[i+1]&&units[parts[i+1]]!==undefined){
+   total+=Number(token)*units[parts[i+1]];used+=2;i+=2;continue;
+  }
+  break;
+ }
+ if(!used||!Number.isSafeInteger(Math.round(total))||total<=0||total>315360000000)return null;
+ return {ms:Math.round(total),n:used};
 }
 function jailDuration(ms){let x=ms,out=[];for(const [n,v] of [["يوم",86400000],["ساعة",3600000],["دقيقة",60000],["ثانية",1000]]){let q=Math.floor(x/v);if(q){out.push(q+" "+n);x%=v;}if(out.length===2)break;}return out.join(" و ")||"أقل من ثانية";}
 function jailEmbed(title,color="#8B0000"){return new EmbedBuilder().setColor(color).setTitle(title).setFooter({text:"Elsisy Community • Jail System"}).setTimestamp();}
@@ -358,7 +400,7 @@ async function doJail(message){
   try {
    const jailChannel=await guild.channels.fetch(JAIL_CHANNEL_ID);
    if(!jailChannel?.isTextBased()||!jailChannel.send)throw Error("Invalid jail channel");
-   const welcomeEmbed=jailEmbed("⛓️ نورت السجن").setDescription("ارحب بتمني ليك إقامة سعيدة 🤣").setThumbnail(member.user.displayAvatarURL());
+   const welcomeEmbed=jailEmbed("⛓️ نورت السجن").setDescription("ربنا يفك ديقتك يا اخويا 😂").setThumbnail(member.user.displayAvatarURL());
    await jailChannel.send({content:"<@"+member.id+">",embeds:[welcomeEmbed],allowedMentions:{users:[member.id]}});
   } catch(welcomeError) {
    console.error("[JAIL] Could not send jail welcome message:",welcomeError);
