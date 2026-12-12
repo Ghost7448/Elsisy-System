@@ -269,6 +269,7 @@ function parseJailTime(tokens){
  while(i<parts.length){
   const token=parts[i];
   if(words[token]){total+=words[token];used++;i++;continue;}
+  if(units[token]!==undefined){total+=units[token];used++;i++;continue;}
   let match=token.match(/^(\d+(?:\.\d+)?)([a-z]+)$/);
   if(match&&units[match[2]]!==undefined){
    total+=Number(match[1])*units[match[2]];used++;i++;continue;
