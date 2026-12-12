@@ -287,7 +287,7 @@ async function doJail(message){
   try {
    const jailChannel=await guild.channels.fetch(JAIL_CHANNEL_ID);
    if(!jailChannel?.isTextBased()||!jailChannel.send)throw Error("Invalid jail channel");
-   const welcomeEmbed=jailEmbed("⛓️ نورت السجن").setDescription("أهلاً بيك، نتمنى لك إقامة سعيدة 😄").setThumbnail(member.user.displayAvatarURL());
+   const welcomeEmbed=jailEmbed("⛓️ نورت السجن").setDescription("ارحب بتمني ليك إقامة سعيدة 🤣").setThumbnail(member.user.displayAvatarURL());
    await jailChannel.send({content:"<@"+member.id+">",embeds:[welcomeEmbed],allowedMentions:{users:[member.id]}});
   } catch(welcomeError) {
    console.error("[JAIL] Could not send jail welcome message:",welcomeError);
