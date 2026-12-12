@@ -356,6 +356,13 @@ client.on("interactionCreate", async interaction => {
             return interaction.editReply("❌ روم السجن المحدد في JAIL_CHANNEL_ID غير صحيح.");
         }
 
+        // Explicitly keep the jail room visible to the prisoner role.
+        await jailChannel.permissionOverwrites.edit(
+            jailRole,
+            { ViewChannel: true },
+            { reason: "Jail setup: allow prisoners to view the jail room" }
+        );
+
         const channels = await guild.channels.fetch();
         const jailCategoryId = jailChannel.parentId || null;
         let updated = 0;
