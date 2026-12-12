@@ -282,6 +282,17 @@ async function doJail(message){
   const duration=until?jailDuration(args.ms):"غير محددة";
   const confirmation=jailEmbed("🔒 تم سجن العضو").setDescription("تم سجن "+member+" بنجاح.");
   await message.reply({embeds:[confirmation]});
+
+  // Welcome the newly jailed member in the configured jail channel.
+  try {
+   const jailChannel=await guild.channels.fetch(JAIL_CHANNEL_ID);
+   if(!jailChannel?.isTextBased()||!jailChannel.send)throw Error("Invalid jail channel");
+   const welcomeEmbed=jailEmbed("⛓️ نورت السجن").setDescription("أهلاً بيك، نتمنى لك إقامة سعيدة 😄").setThumbnail(member.user.displayAvatarURL());
+   await jailChannel.send({content:"<@"+member.id+">",embeds:[welcomeEmbed],allowedMentions:{users:[member.id]}});
+  } catch(welcomeError) {
+   console.error("[JAIL] Could not send jail welcome message:",welcomeError);
+  }
+
   const log=jailEmbed("🔒 تم سجن عضو").setThumbnail(member.user.displayAvatarURL()).addFields(
    {name:"العضو",value:"<@"+member.id+"> ("+member.id+")",inline:true},
    {name:"بواسطة",value:"<@"+message.author.id+"> ("+message.author.tag+")",inline:true},
