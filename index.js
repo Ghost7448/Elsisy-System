@@ -250,9 +250,9 @@ function parseJailArgs(text,isJail){const m=text.match(/<@!?(\d+)>/);if(!m)retur
 async function doJail(message){
  if(message.author.bot||!message.guild)return;
  const text=String(message.content||"").trim();
- const isJail=/^\.سجن(?:\s|$)/.test(text),isFree=/^\.فك\s+سجن(?:\s|$)/.test(text),isList=/^\.المساجين\s*$/.test(text);
- if(!isJail&&!isFree&&!isList)return;
- console.log("[JAIL] Command received:",{command:isJail?".سجن":isFree?".فك سجن":".المساجين",guildId:message.guild.id,configuredGuildId:JAIL_GUILD_ID,authorId:message.author.id});
+ const isJail=/^\.سجن(?:\s|$)/.test(text),isFree=/^\.فك\s+سجن(?:\s|$)/.test(text),isList=/^\.المساجين\s*$/.test(text),isFreeAll=/^\.فك\s+الجميع\s*$/.test(text);
+ if(!isJail&&!isFree&&!isList&&!isFreeAll)return;
+ console.log("[JAIL] Command received:",{command:isJail?".سجن":isFree?".فك سجن":isFreeAll?".فك الجميع":".المساجين",guildId:message.guild.id,configuredGuildId:JAIL_GUILD_ID,authorId:message.author.id});
  if(!JAIL_GUILD_ID||!JAIL_ALLOWED_ROLE_ID||!JAIL_ROLE_ID||!JAIL_CHANNEL_ID){
   console.error("[JAIL] Missing required environment variables.");
   await message.reply("❌ إعدادات نظام السجن ناقصة في Environment Variables. راجع JAIL_GUILD_ID وJAIL_ALLOWED_ROLE_ID وJAIL_ROLE_ID وJAIL_CHANNEL_ID.");
@@ -262,6 +262,53 @@ async function doJail(message){
  if(!message.member?.roles.cache.has(JAIL_ALLOWED_ROLE_ID)){await message.reply("❌ مش معاك صلاحية استخدام أوامر السجن.");return;}
  if(!jailLoaded)await loadJail();
  const guild=await client.guilds.fetch(JAIL_GUILD_ID);
+ if(isFreeAll){
+  const prisoners=Object.entries(jailData).filter(([id,rec])=>rec && (rec.guildId===guild.id || !rec.guildId));
+  if(!prisoners.length){
+   await message.reply({embeds:[jailEmbed("🔓 لا يوجد مساجين","#2ECC71").setDescription("مفيش أي أعضاء مسجونين حاليًا.")]});
+   return;
+  }
+  const bot=await guild.members.fetchMe();
+  const jailRole=await guild.roles.fetch(JAIL_ROLE_ID).catch(()=>null);
+  if(!jailRole || !bot.permissions.has(PermissionFlagsBits.ManageRoles) || jailRole.position>=bot.roles.highest.position){
+   await message.reply("❌ راجع صلاحية Manage Roles وترتيب رتبة السجن تحت رتبة البوت.");
+   return;
+  }
+  let released=0,failed=0;
+  for(const [id,rec] of prisoners){
+   try{
+    const member=await guild.members.fetch(id).catch(()=>null);
+    if(!member){failed++;continue;}
+    if(member.roles.cache.has(JAIL_ROLE_ID))await member.roles.remove(jailRole,"Released by .فك الجميع - "+message.author.tag);
+    const available=(rec.roles||[]).filter(roleId=>{
+     const r=guild.roles.cache.get(roleId);
+     return r&&!r.managed&&r.position<bot.roles.highest.position;
+    }).sort((a,b)=>guild.roles.cache.get(b).position-guild.roles.cache.get(a).position);
+    if(available.length)await member.roles.add(available,"Restore roles after .فك الجميع");
+    const skipped=(rec.roles||[]).filter(roleId=>!available.includes(roleId));
+    delete jailData[id];
+    await saveJail();
+    released++;
+    const roleNames=available.map(roleId=>guild.roles.cache.get(roleId)).filter(Boolean)
+     .sort((a,b)=>b.position-a.position).map(r=>"• **"+r.name.replace(/\*/g,"\\*")+"**");
+    const roleText=roleNames.length?roleNames.join("\n"):"لا توجد رتب قابلة للإرجاع";
+    const log=jailEmbed("🔓 فك سجن جماعي","#2ECC71").setThumbnail(member.user.displayAvatarURL()).addFields(
+     {name:"العضو",value:"<@"+id+"> ("+id+")",inline:true},
+     {name:"بواسطة",value:"<@"+message.author.id+"> ("+message.author.tag+")",inline:true},
+     {name:"الرولات المرجعة ("+roleNames.length+")",value:roleText.slice(0,1024)}
+    );
+    if(skipped.length)log.addFields({name:"رولات لم يتم إرجاعها",value:skipped.map(roleId=>"• "+(guild.roles.cache.get(roleId)?.name||"رتبة غير متاحة")).join("\n").slice(0,1024)});
+    await jailLog(log);
+   }catch(error){
+    failed++;
+    console.error("[JAIL] bulk unjail failed for "+id+":",error);
+   }
+  }
+  const summary=jailEmbed("🔓 تم فك السجن عن الجميع","#2ECC71")
+   .setDescription("تم فك السجن عن **"+released+"** عضو بنجاح."+(failed?"\nتعذر فك السجن عن **"+failed+"** عضو.":""));
+  await message.reply({embeds:[summary]});
+  return;
+ }
  if(isList){
   const jailRole=await guild.roles.fetch(JAIL_ROLE_ID).catch(()=>null);
   if(!jailRole){await message.reply("❌ رتبة السجن غير موجودة. راجع JAIL_ROLE_ID.");return;}
