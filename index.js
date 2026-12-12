@@ -249,7 +249,7 @@ async function jailLog(embed){try{const g=await client.guilds.fetch(JAIL_LOG_GUI
 function parseJailArgs(text,isJail){const m=text.match(/<@!?(\d+)>/);if(!m)return null;const t=text.slice(m.index+m[0].length).trim().split(/\s+/).filter(Boolean);const d=isJail?parseJailTime(t):null;return {id:m[1],ms:d?.ms||null,reason:(d?t.slice(d.n):t).join(" ").trim()||"بدون سبب"};}
 async function doJail(message){
  if(message.author.bot||!message.guild||message.guild.id!==JAIL_GUILD_ID)return;
- const text=message.content.trim(),isJail=/^\.سجن(?:\s|$)/.test(text),isFree=/^\.فك\s+سجن(?:\s|$)/.test(text);
+ const text=message.content.trim(),isJail=/^\\.سجن(?:\\s|$)/.test(text),isFree=/^\\.فك\\s+سجن(?:\\s|$)/.test(text);
  if(!isJail&&!isFree)return;
  if(!message.member.roles.cache.has(JAIL_ALLOWED_ROLE_ID)){await message.reply("❌ مش معاك صلاحية استخدام أوامر السجن.");return;}
  if(!jailLoaded)await loadJail();
@@ -259,42 +259,46 @@ async function doJail(message){
  if(member.id===client.user.id||member.id===guild.ownerId){await message.reply("❌ مينفعش تسجن البوت أو مالك السيرفر.");return;}
  const bot=await guild.members.fetchMe(),role=await guild.roles.fetch(JAIL_ROLE_ID).catch(()=>null);
  if(!bot.permissions.has(PermissionFlagsBits.ManageRoles)||!role||role.managed||role.id===guild.id||role.position>=bot.roles.highest.position){await message.reply("❌ راجع صلاحية Manage Roles وترتيب رتبة السجن تحت رتبة البوت.");return;}
- const channel=await guild.channels.fetch(JAIL_CHANNEL_ID);
- if(!channel?.isTextBased()||!channel.send){await message.reply("❌ روم السجن غير صحيح.");return;}
+ const roleList=(ids)=>ids.map(id=>guild.roles.cache.get(id)).filter(Boolean).sort((x,y)=>y.position-x.position).map(r=>"• **"+r.name+"** (ID: "+r.id+")");
+ const splitRoleList=(items)=>{if(!items.length)return ["لا توجد رتب"];const chunks=[];let current="";for(const item of items){const next=current?current+"\n"+item:item;if(next.length>1000){if(current)chunks.push(current);current=item;}else current=next;}if(current)chunks.push(current);return chunks;};
  if(isJail){
   if(jailData[member.id]||member.roles.cache.has(JAIL_ROLE_ID)){await message.reply("ℹ️ العضو مسجون بالفعل.");return;}
   const roles=member.roles.cache.filter(r=>r.id!==guild.id&&!r.managed),blocked=roles.find(r=>r.position>=bot.roles.highest.position);
   if(blocked){await message.reply("❌ لازم رتبة البوت تكون أعلى من كل رتب العضو، ومنها "+blocked.name+".");return;}
-  const roleIds=roles.map(r=>r.id),until=args.ms?Date.now()+args.ms:null;
+  const orderedRoles=[...roles.values()].sort((x,y)=>y.position-x.position);
+  const roleIds=orderedRoles.map(r=>r.id),until=args.ms?Date.now()+args.ms:null;
   jailData[member.id]={guildId:guild.id,roles:roleIds,reason:args.reason,by:message.author.id,at:Date.now(),until};
   await saveJail();
   try{if(roleIds.length)await member.roles.remove(roleIds,"Jailed by "+message.author.tag);await member.roles.add(role,"Jailed by "+message.author.tag);}
   catch(e){console.error("[JAIL] role change:",e);const fresh=await guild.members.fetch(member.id).catch(()=>null);if(fresh){await fresh.roles.remove(role).catch(()=>{});if(roleIds.length)await fresh.roles.add(roleIds).catch(()=>{});}delete jailData[member.id];await saveJail();await message.reply("❌ فشل تطبيق السجن. راجع ترتيب الرتب وصلاحيات البوت.");return;}
   const duration=until?jailDuration(args.ms):"غير محددة";
-  const e=jailEmbed("تم سجن العضو 🔒").setThumbnail(member.user.displayAvatarURL()).addFields(
-   {name:"العضو",value:"<@"+member.id+">"},{name:"بواسطة",value:"<@"+message.author.id+">"},
-   {name:"رتبة السجن",value:"<@&"+JAIL_ROLE_ID+">"},{name:"السبب",value:args.reason.slice(0,1024)},
-   {name:"المدة",value:duration},{name:"الرتب المسحوبة ("+roleIds.length+")",value:roleIds.length?roleIds.map(x=>"<@&"+x+">").join(" ").slice(0,1024):"لا توجد رتب"});
-  await channel.send({embeds:[e]});
+  const confirmation=jailEmbed("🔒 تم سجن العضو").setDescription("تم سجن "+member+" بنجاح.");
+  await message.reply({embeds:[confirmation]});
   const log=jailEmbed("🔒 تم سجن عضو").setThumbnail(member.user.displayAvatarURL()).addFields(
-   {name:"العضو",value:"<@"+member.id+"> ("+member.id+")",inline:true},{name:"بواسطة",value:"<@"+message.author.id+">",inline:true},
+   {name:"العضو",value:"<@"+member.id+"> ("+member.id+")",inline:true},
+   {name:"بواسطة",value:"<@"+message.author.id+"> ("+message.author.tag+")",inline:true},
    {name:"المدة",value:duration+(until?"\nينتهي <t:"+Math.floor(until/1000)+":F>":"")},
-   {name:"السبب",value:args.reason.slice(0,1024)},{name:"الرتب المسحوبة",value:roleIds.length?roleIds.map(x=>"<@&"+x+">").join(" ").slice(0,1024):"لا توجد"});
+   {name:"السبب",value:args.reason.slice(0,1024)});
+  const roleChunks=splitRoleList(roleList(roleIds));
+  roleChunks.forEach((chunk,i)=>log.addFields({name:i===0?"الرولات المسحوبة ("+roleIds.length+")":"تكملة الرولات",value:chunk}));
   await jailLog(log);return;
  }
  const rec=jailData[member.id];if(!rec&&!member.roles.cache.has(JAIL_ROLE_ID)){await message.reply("ℹ️ العضو مش مسجون من الأساس.");return;}
  try{
   if(member.roles.cache.has(JAIL_ROLE_ID))await member.roles.remove(role,"Unjailed by "+message.author.tag);
-  const available=(rec?.roles||[]).filter(id=>{const r=guild.roles.cache.get(id);return r&&!r.managed&&r.position<bot.roles.highest.position;});
+  const available=(rec?.roles||[]).filter(id=>{const r=guild.roles.cache.get(id);return r&&!r.managed&&r.position<bot.roles.highest.position;}).sort((x,y)=>guild.roles.cache.get(y).position-guild.roles.cache.get(x).position);
   const skipped=(rec?.roles||[]).filter(id=>!available.includes(id));
   if(available.length)await member.roles.add(available,"Restore roles after jail");
   delete jailData[member.id];await saveJail();
-  const returned=available.length?available.map(x=>"<@&"+x+">").join(" ").slice(0,1024):"لا توجد رتب قابلة للإرجاع";
-  const e=jailEmbed("تم فك السجن 🔓","#2ECC71").setThumbnail(member.user.displayAvatarURL()).addFields(
-   {name:"العضو",value:"<@"+member.id+">"},{name:"بواسطة",value:"<@"+message.author.id+">"},
-   {name:"الرتب المرجعة ("+available.length+")",value:returned},
-   ...(skipped.length?[{name:"رتب لم يتم إرجاعها",value:skipped.map(x=>"<@&"+x+">").join(" ").slice(0,1024)}]:[]));
-  await channel.send({embeds:[e]});await jailLog(e);
+  const confirmation=jailEmbed("🔓 تم فك السجن","#2ECC71").setDescription("تم فك السجن عن "+member+" بنجاح.");
+  await message.reply({embeds:[confirmation]});
+  const log=jailEmbed("🔓 تم فك سجن عضو","#2ECC71").setThumbnail(member.user.displayAvatarURL()).addFields(
+   {name:"العضو",value:"<@"+member.id+"> ("+member.id+")",inline:true},
+   {name:"بواسطة",value:"<@"+message.author.id+"> ("+message.author.tag+")",inline:true});
+  const returnedChunks=splitRoleList(roleList(available));
+  returnedChunks.forEach((chunk,i)=>log.addFields({name:i===0?"الرولات المرجعة ("+available.length+")":"تكملة الرولات المرجعة",value:chunk}));
+  if(skipped.length){const skippedChunks=splitRoleList(skipped.map(id=>"• ID: "+id+" (الرتبة لم تعد متاحة أو لا يمكن إرجاعها)"));skippedChunks.forEach((chunk,i)=>log.addFields({name:i===0?"رولات لم يتم إرجاعها":"تكملة الرولات غير المرجعة",value:chunk}));}
+  await jailLog(log);
  }catch(e){console.error("[JAIL] unjail:",e);await message.reply("❌ حصل خطأ أثناء فك السجن. راجع صلاحيات البوت وترتيب الرتب.");}
 }
 async function expireJails(){
