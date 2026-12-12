@@ -225,6 +225,7 @@ const path = require("node:path");
 const JAIL_GUILD_ID=process.env.JAIL_GUILD_ID, JAIL_ALLOWED_ROLE_ID=process.env.JAIL_ALLOWED_ROLE_ID;
 const JAIL_ROLE_ID=process.env.JAIL_ROLE_ID, JAIL_CHANNEL_ID=process.env.JAIL_CHANNEL_ID;
 const JAIL_PROTECTED_ROLE_ID="1581394515305177099";
+const MINISTER_ROLE_ID="1581362947568042096", DEPUTY_MINISTER_ROLE_ID="1581366634604527740";
 const JAIL_LOG_GUILD_ID=process.env.JAIL_LOG_GUILD_ID, JAIL_LOG_CHANNEL_ID=process.env.JAIL_LOG_CHANNEL_ID;
 const JAIL_FILE=path.join(__dirname,"jail-data.json");
 let jailData={}, jailLoaded=false, jailTimer=null;
@@ -380,6 +381,20 @@ async function doJail(message){
  const member=await guild.members.fetch(args.id).catch(()=>null);
  if(!member){await message.reply("❌ العضو مش موجود في السيرفر الأساسي.");return;}
  if(member.id===client.user.id||member.id===guild.ownerId){await message.reply("❌ مينفعش تسجن البوت أو مالك السيرفر.");return;}
+ if(isJail&&member.roles.cache.has(MINISTER_ROLE_ID)){
+  const protection=jailEmbed("وزير الداخلية").setDescription("<:__:1581395835680464906> عايز تحبس وزير الداخلية ؟");
+  await message.reply({embeds:[protection]});
+  const ministers=guild.members.cache.filter(m=>m.roles.cache.has(MINISTER_ROLE_ID));
+  for(const minister of ministers.values()){
+   await minister.send({embeds:[jailEmbed("محاولة حبس وزير الداخلية","#8B0000").setDescription("الشخص <@"+message.author.id+"> ("+message.author.tag+") حاول يحبسك.").addFields({name:"الشخص المستهدف",value:member.user.tag+" ("+member.id+")",inline:false})]}).catch(e=>console.error("[JAIL] minister DM failed:",minister.id,e.message));
+  }
+  return;
+ }
+ if(isJail&&member.roles.cache.has(DEPUTY_MINISTER_ROLE_ID)){
+  const protection=jailEmbed("نائب وزير الداخلية").setDescription("<:__:1581395835680464906> عايز تحبس نائب وزير الداخلية ؟");
+  await message.reply({embeds:[protection]});
+  return;
+ }
  if(isJail&&member.roles.cache.has(JAIL_PROTECTED_ROLE_ID)){const protection=jailEmbed("حماية وزير الداخلية").setDescription("<:__:1581395835680464906> هذا الشخص تحت حماية وزير الداخلية.");await message.reply({embeds:[protection]});return;}
  const bot=await guild.members.fetchMe(),role=await guild.roles.fetch(JAIL_ROLE_ID).catch(()=>null);
  if(!bot.permissions.has(PermissionFlagsBits.ManageRoles)||!role||role.managed||role.id===guild.id||role.position>=bot.roles.highest.position){await message.reply("❌ راجع صلاحية Manage Roles وترتيب رتبة السجن تحت رتبة البوت.");return;}
