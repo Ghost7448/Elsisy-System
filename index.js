@@ -288,7 +288,7 @@ async function doJail(message){
   return;
  }
  const args=parseJailArgs(text,isJail);if(!args){await message.reply("❌ استخدم .سجن @العضو [المدة] [السبب] أو .فك سجن @العضو");return;}
- const guild=await client.guilds.fetch(JAIL_GUILD_ID),member=await guild.members.fetch(args.id).catch(()=>null);
+ const member=await guild.members.fetch(args.id).catch(()=>null);
  if(!member){await message.reply("❌ العضو مش موجود في السيرفر الأساسي.");return;}
  if(member.id===client.user.id||member.id===guild.ownerId){await message.reply("❌ مينفعش تسجن البوت أو مالك السيرفر.");return;}
  const bot=await guild.members.fetchMe(),role=await guild.roles.fetch(JAIL_ROLE_ID).catch(()=>null);
