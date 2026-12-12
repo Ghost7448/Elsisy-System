@@ -293,7 +293,7 @@ function parseJailArgs(text,isJail){const m=text.match(/<@!?(\d+)>/);if(!m)retur
 async function doJail(message){
  if(message.author.bot||!message.guild)return;
  const text=String(message.content||"").trim();
- const isJail=/^\.(?:سجن|حبس)(?:\s|$)/.test(text),isFree=/^\.فك\s+(?:سجن|حبس)(?:\s|$)/.test(text),isList=/^\.(?:مساجين|المساجين)\s*$/.test(text),isFreeAll=/^\.فك\s+الجميع\s*$/.test(text);
+ const isJail=/^\.(?:سجن|حبس)(?:\s|$)/.test(text),isFree=/^\.(?:افراج|فك(?:\s+(?:سجن|حبس))?)(?:\s|$)/.test(text)&&!/^\.(?:فك|افراج)\s+(?:الجميع|الكل)\s*$/.test(text),isList=/^\.(?:مساجين|المساجين)\s*$/.test(text),isFreeAll=/^\.(?:فك\s+(?:الجميع|الكل)|افراج\s+(?:الجميع|الكل))\s*$/.test(text);
  if(!isJail&&!isFree&&!isList&&!isFreeAll)return;
  console.log("[JAIL] Command received:",{command:isJail?".سجن":isFree?".فك سجن":isFreeAll?".فك الجميع":".المساجين",guildId:message.guild.id,configuredGuildId:JAIL_GUILD_ID,authorId:message.author.id});
  if(!JAIL_GUILD_ID||!JAIL_ALLOWED_ROLE_ID||!JAIL_ROLE_ID||!JAIL_CHANNEL_ID){
