@@ -380,7 +380,7 @@ async function doJail(message){
  const member=await guild.members.fetch(args.id).catch(()=>null);
  if(!member){await message.reply("❌ العضو مش موجود في السيرفر الأساسي.");return;}
  if(member.id===client.user.id||member.id===guild.ownerId){await message.reply("❌ مينفعش تسجن البوت أو مالك السيرفر.");return;}
- if(isJail&&member.roles.cache.has(JAIL_PROTECTED_ROLE_ID)){await message.reply("🛡️ هذا الشخص تحت حماية وزير الداخلية.");return;}
+ if(isJail&&member.roles.cache.has(JAIL_PROTECTED_ROLE_ID)){const protection=jailEmbed("حماية وزير الداخلية").setDescription("<:__:1581395835680464906> هذا الشخص تحت حماية وزير الداخلية.");await message.reply({embeds:[protection]});return;}
  const bot=await guild.members.fetchMe(),role=await guild.roles.fetch(JAIL_ROLE_ID).catch(()=>null);
  if(!bot.permissions.has(PermissionFlagsBits.ManageRoles)||!role||role.managed||role.id===guild.id||role.position>=bot.roles.highest.position){await message.reply("❌ راجع صلاحية Manage Roles وترتيب رتبة السجن تحت رتبة البوت.");return;}
  const roleList=(ids)=>ids.map(id=>guild.roles.cache.get(id)).filter(Boolean).sort((x,y)=>y.position-x.position).map(r=>"• **"+r.name+"** (ID: "+r.id+")");
