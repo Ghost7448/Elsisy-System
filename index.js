@@ -250,7 +250,7 @@ function parseJailArgs(text,isJail){const m=text.match(/<@!?(\d+)>/);if(!m)retur
 async function doJail(message){
  if(message.author.bot||!message.guild)return;
  const text=String(message.content||"").trim();
- const isJail=/^\\.سجن(?:\\s|$)/.test(text),isFree=/^\\.فك\\s+سجن(?:\\s|$)/.test(text);
+ const isJail=/^\.سجن(?:\s|$)/.test(text),isFree=/^\.فك\s+سجن(?:\s|$)/.test(text);
  if(!isJail&&!isFree)return;
  console.log("[JAIL] Command received:",{command:isJail?".سجن":".فك سجن",guildId:message.guild.id,configuredGuildId:JAIL_GUILD_ID,authorId:message.author.id});
  if(!JAIL_GUILD_ID||!JAIL_ALLOWED_ROLE_ID||!JAIL_ROLE_ID||!JAIL_CHANNEL_ID){
