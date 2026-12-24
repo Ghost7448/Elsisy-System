@@ -1267,4 +1267,6 @@ client.once('clientReady', async () => {
 //تشغيل البوت
 // ===========================
 
+require("./massages")(client);
+
 client.login(process.env.TOKEN);
