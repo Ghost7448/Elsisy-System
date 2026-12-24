@@ -38,15 +38,6 @@ if (missingConfig.length) {
   return;
 }
 
-const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent
-  ],
-  partials: [Partials.Channel]
-});
-
 // Drafts are temporary. Restarting the bot clears unfinished requests.
 const sessions = new Map();
 const pendingCleanupTimers = new Map();
