@@ -1,5 +1,10 @@
 require("dotenv").config();
 
+process.on('unhandledRejection', (e) => {
+  console.error('[Unhandled]', (e && e.message) || e);
+});
+
+
 const {
     Client,
     GatewayIntentBits,
@@ -593,7 +598,11 @@ if (interaction.commandName === "rate") {
 }
 
 if (["ban", "kick", "timeout", "role"].includes(interaction.commandName)) {
-    await handleModerationCommand(interaction);
+    try {
+        await handleModerationCommand(interaction);
+    } catch (e) {
+        console.error('[Interaction]', e && e.message ? e.message : e);
+    }
     return;
 }
 
